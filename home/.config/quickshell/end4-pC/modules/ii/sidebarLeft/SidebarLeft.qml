@@ -148,7 +148,10 @@ Scope { // Scope
             exclusiveZone: root.pin ? sidebarWidth : 0
             implicitWidth: Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin
             WlrLayershell.namespace: "quickshell:sidebarLeft"
-            WlrLayershell.layer: HyprlandData.hasFullscreenOn(panelWindow.screen?.name) ? WlrLayer.Overlay : WlrLayer.Top
+            // Always Overlay, so it shows over fullscreen windows. Switching Top -> Overlay while open
+            // failed: Hyprland hides Top panels under fullscreen and stops sending them frame
+            // callbacks, so the panel can never draw the frame that would carry the switch.
+            WlrLayershell.layer: WlrLayer.Overlay
             // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             color: "transparent"

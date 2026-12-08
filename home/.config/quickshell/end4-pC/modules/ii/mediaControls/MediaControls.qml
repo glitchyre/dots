@@ -130,7 +130,10 @@ Scope {
             implicitHeight: playerColumnLayout.implicitHeight
             color: "transparent"
             WlrLayershell.namespace: "quickshell:mediaControls"
-            WlrLayershell.layer: HyprlandData.hasFullscreenOn(panelWindow.screen?.name) ? WlrLayer.Overlay : WlrLayer.Top
+            // Always Overlay, so it shows over fullscreen windows. Switching Top -> Overlay while open
+            // failed: Hyprland hides Top panels under fullscreen and stops sending them frame
+            // callbacks, so the panel can never draw the frame that would carry the switch.
+            WlrLayershell.layer: WlrLayer.Overlay
 
             anchors {
                 top: true

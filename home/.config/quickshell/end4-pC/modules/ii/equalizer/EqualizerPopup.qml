@@ -157,7 +157,10 @@ Scope {
             implicitHeight: root.popupHeight
             color: "transparent"
             WlrLayershell.namespace: "quickshell:equalizer"
-            WlrLayershell.layer: HyprlandData.hasFullscreenOn(panelWindow.screen?.name) ? WlrLayer.Overlay : WlrLayer.Top
+            // Always Overlay, so it shows over fullscreen windows. Switching Top -> Overlay while open
+            // failed: Hyprland hides Top panels under fullscreen and stops sending them frame
+            // callbacks, so the panel can never draw the frame that would carry the switch.
+            WlrLayershell.layer: WlrLayer.Overlay
             // Layer-shell surfaces don't get keyboard input by default (they're
             // built for click-through overlays). This popup now has a text
             // field (custom preset naming), which needs the surface to
