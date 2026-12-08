@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# vrr -- per-game VRR (adaptive sync) control for Hyprland.
+#
+# The permanent default lives in ~/.config/hypr/custom/general.lua
+# (VRR_DEFAULT = 0, i.e. off) and is the only VRR setting in the config.
+# This script writes a transient override to $XDG_RUNTIME_DIR (wiped on
+# reboot) and runs `hyprctl reload`, which is what actually pushes the
+# change to the display -- `hyprctl keyword` is inert under Hyprland's
+# Lua config parser, and `hyprctl eval` changes the value without
+# re-applying it to the monitor.
+#
+#   vrr on [MODE]   turn on. MODE 1=always, 2=fullscreen apps (default),
+#                   3=fullscreen game/video content
+#   vrr off         drop back to the config default (off)
+#   vrr toggle      off <-> on
+#   vrr status      show configured mode and whether the panel is really in VRR
+#   vrr run CMD...  turn on for the lifetime of CMD, then restore
+#
+# Per game, in Steam -> Properties -> Launch Options. Use the ABSOLUTE path:
+# Steam's runtime rebuilds PATH and drops ~/.local/bin, so a bare `vrr` is
+# not found and the game fails to start.
+#   /home/<you>/.local/bin/vrr run %command%              # mode 2
+#   VRR_MODE=1 /home/<you>/.local/bin/vrr run %command%   # mode 1, for
+#       # borderless games that never enter a real fullscreen state
+set -uo pipefail
+
+STATE="${XDG_RUNTIME_DIR:-/tmp}/hypr-vrr-mode"
+DEFAULT_ON="${VRR_MODE:-2}"
+
+die() { printf 'vrr: %s\n' "$1" >&2; exit 1; }
+
+apply() { # apply <mode|default>
+	if [ "$1" = default ]; then rm -f "$STATE"; else printf '%s\n' "$1" >"$STATE"; fi
+	hyprctl reload >/dev/null 2>&1 || printf 'vrr: warning: hyprctl reload failed -- is Hyprland reachable?\n' >&2
+}
+
+configured() { hyprctl getoption misc:vrr 2>/dev/null | awk '/^int:/{print $2}'; }
+
+live() { # is adaptive sync actually engaged on the panel right now?
+	hyprctl monitors -j 2>/dev/null \
+		| jq -r 'map(select(.vrr)) | if length > 0 then "engaged (" + (map(.name)|join(", ")) + ")" else "not engaged" end'
+}
+
+describe() {
+	case "$1" in
+		0) echo "off" ;;
+		1) echo "always on" ;;
+		2) echo "on for fullscreen apps" ;;
+		3) echo "on for fullscreen game/video" ;;
+		*) echo "unknown" ;;
+	esac
+}
+
+cmd="${1:-status}"
+case "$cmd" in
+	on)
+		mode="${2:-$DEFAULT_ON}"
+		case "$mode" in 1|2|3) ;; *) die "mode must be 1, 2 or 3 (got '$mode')" ;; esac
+		apply "$mode"
+		echo "vrr: on -- mode $mode ($(describe "$mode"))"
+		;;
+	off)
+		apply default
+		echo "vrr: off (config default)"
+		;;
+	toggle)
+		if [ "$(configured)" = 0 ]; then exec "$0" on; else exec "$0" off; fi
+		;;
+	status)
+		m="$(configured)"
+		echo "configured : mode ${m:-?} ($(describe "${m:-x}"))"
+		echo "panel      : $(live)"
+		if [ -f "$STATE" ]; then
+			echo "override   : $STATE -> $(cat "$STATE") (transient, clears on reboot)"
+		else
+			echo "override   : none -- using VRR_DEFAULT from ~/.config/hypr/custom/general.lua"
+		fi
+		;;
+	run)
+		shift
+		[ "$#" -gt 0 ] || die "run: no command given"
+		case "$DEFAULT_ON" in 1|2|3) ;; *) die "VRR_MODE must be 1, 2 or 3 (got '$DEFAULT_ON')" ;; esac
+		apply "$DEFAULT_ON"
+		trap 'apply default' EXIT INT TERM HUP
+		"$@"
+		;;
+	-h|--help|help)
+		sed -n '2,/^set -/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'
+		;;
+	*)
+		die "unknown command '$cmd' (try: on, off, toggle, status, run, --help)"
+		;;
+esac

@@ -1,0 +1,3 @@
+# Files apps like to rewrite: install.sh copies these only if they don't exist yet
+.config/gtk-3.0/thunar.css
+.config/gtk-4.0/thunar.css

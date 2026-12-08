@@ -1,0 +1,10 @@
+[Unit]
+Description=Re-sync the Quickshell greeter look when end-4 colors or config change
+
+[Path]
+PathChanged=%h/.local/state/quickshell/user/generated/colors-lock.json
+PathChanged=%h/.config/illogical-impulse/config.json
+Unit=qs-greeter-sync.service
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,11 @@
+# Regenerated from the wallpaper on every change (switchwall.sh / matugen)
+hyprland/colors.lua
+hyprlock/colors.conf
+
+# Hand-made backups and installer leftovers; git history replaces these
+*.bak*
+*.old
+*.new
+
+# A one-line stub something keeps regenerating; the real config is hyprland.lua
+hyprland.conf

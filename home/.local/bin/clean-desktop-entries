@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Deletes .desktop entries in ~/.local/share/applications whose program no longer exists.
+# Only touches your own entries; /usr/share/applications is managed by pacman.
+
+dir="$HOME/.local/share/applications"
+log="$HOME/.local/state/clean-desktop-entries.log"
+mkdir -p "$(dirname "$log")"
+
+shopt -s nullglob
+for f in "$dir"/*.desktop "$dir"/*/*.desktop; do
+    # broken symlink: target file is gone
+    if [ -L "$f" ] && [ ! -e "$f" ]; then
+        rm -f "$f" && echo "$(date '+%F %T') removed $f (broken link)" >> "$log"
+        continue
+    fi
+
+    try=$(grep -m1 '^TryExec=' "$f" | cut -d= -f2-)
+    exec_line=$(grep -m1 '^Exec=' "$f" | cut -d= -f2-)
+    cmd=${try:-$exec_line}
+    [ -z "$cmd" ] && continue
+
+    # first word, skipping "env" and VAR=value prefixes
+    prog=""
+    eval "set -- $cmd" 2>/dev/null || set -- $cmd
+    for word in "$@"; do
+        [ "$word" = env ] && continue
+        [[ "$word" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] && continue
+        prog=$word
+        break
+    done
+    [ -z "$prog" ] && continue
+
+    if [[ "$prog" == /* ]]; then
+        [ -e "$prog" ] && continue
+    else
+        command -v "$prog" >/dev/null && continue
+    fi
+
+    rm -f "$f" && echo "$(date '+%F %T') removed $f (missing: $prog)" >> "$log"
+done
+
+command -v update-desktop-database >/dev/null && update-desktop-database "$dir" 2>/dev/null
+exit 0

@@ -1,0 +1,11 @@
+# greetd + Quickshell greeter (see /etc/greetd/qs-greeter/README.md)
+# Hyprland (same input feel + cursor as the desktop) runs the greeter as the `greeter` user;
+# after login the greeter starts Hyprland the way Ly did (bash login shell -> start-hyprland).
+[terminal]
+vt = 1
+
+[default_session]
+command = "env HOME=/var/cache/qs-greeter XDG_CACHE_HOME=/var/cache/qs-greeter XDG_STATE_HOME=/var/cache/qs-greeter XCURSOR_PATH=/var/lib/qs-greeter/icons:/usr/share/icons XCURSOR_THEME=qs-greeter-cursor XCURSOR_SIZE=32 Hyprland --config /etc/greetd/qs-greeter/hyprland.lua"
+# Fallback without Hyprland (no input settings, default pointer acceleration):
+# command = "env HOME=/var/cache/qs-greeter XDG_CACHE_HOME=/var/cache/qs-greeter XDG_STATE_HOME=/var/cache/qs-greeter cage -s -d -- qs -p /etc/greetd/qs-greeter"
+user = "greeter"

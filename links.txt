@@ -1,0 +1,25 @@
+# What install.sh symlinks: home/<path> in this repo -> ~/<path>
+# (two columns = <repo path> <path under ~>)
+.config/hypr
+.config/quickshell/end4-pC
+.config/qs-greeter
+.config/illogical-impulse
+.config/kitty
+.config/fish/config.fish
+.config/fish/auto-Hypr.fish
+.config/fish/conf.d/fish_frozen_key_bindings.fish
+.config/fish/conf.d/fish_frozen_theme.fish
+.config/starship.toml
+.config/fuzzel
+.config/fastfetch
+.config/cava
+.config/btop
+.config/matugen
+.config/fontconfig
+.config/xdg-desktop-portal
+.config/systemd/user/qs-greeter-sync.path
+.config/systemd/user/qs-greeter-sync.service
+.local/bin/qs-greeter-sync
+.local/bin/clean-desktop-entries
+.local/bin/vrr
+scripts/qs-greeter.run    qs-greeter.run

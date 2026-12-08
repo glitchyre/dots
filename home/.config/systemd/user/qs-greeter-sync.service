@@ -1,0 +1,10 @@
+[Unit]
+Description=Copy the end-4 look (wallpaper, colors, avatar) to the Quickshell greeter
+# The shell saves config.json several times in a row when a setting changes; the
+# default start limit then disabled the sync (2026-11-18). The sync only copies
+# changed files, so running it often is harmless.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/qs-greeter-sync

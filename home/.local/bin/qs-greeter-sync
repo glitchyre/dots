@@ -1,0 +1,180 @@
+#!/usr/bin/python3 -I
+"""qs-greeter-sync: copy the end-4 look into the greetd greeter's assets dir.
+
+The Quickshell greeter (/etc/greetd/qs-greeter) runs as the `greeter` user,
+which can't read your home, so this copies what it needs into a shared dir:
+wallpaper (lock wallpaper if set), end-4's lock-screen colors, avatar,
+display name and the Google Sans Flex font (a user font).
+
+Usage: qs-greeter-sync [DEST]   (default DEST: /var/lib/qs-greeter)
+Runs automatically via ~/.config/systemd/user/qs-greeter-sync.path.
+Only files that changed are rewritten. Keys you add to user.json yourself
+(sessionCommand / sessionEnv overrides) are kept.
+"""
+import filecmp
+import getpass
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+DEST = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/var/lib/qs-greeter")
+CONFIG = HOME / ".config/illogical-impulse/config.json"
+GENERATED = HOME / ".local/state/quickshell/user/generated"
+FONT_DIRS = [HOME / ".local/share/fonts", Path("/usr/share/fonts")]
+VIDEO_EXTS = {".mp4", ".webm", ".mkv", ".avi", ".mov"}
+
+
+def log(msg):
+    print(f"qs-greeter-sync: {msg}")
+
+
+def copy_if_changed(src: Path, dst: Path) -> bool:
+    if dst.exists() and filecmp.cmp(src, dst, shallow=False):
+        return False
+    tmp = dst.with_name(dst.name + ".tmp")
+    shutil.copyfile(src, tmp)
+    tmp.chmod(0o644)
+    tmp.replace(dst)
+    return True
+
+
+def place(src: str, stem: str) -> str:
+    """Copy src to DEST/<stem><ext>, drop older <stem>.* files; return the file name."""
+    if not src:
+        return ""
+    path = Path(src).expanduser()
+    if not path.is_file():
+        log(f"skipping missing {stem}: {path}")
+        return ""
+    name = stem + path.suffix.lower()
+    for old in DEST.glob(stem + ".*"):
+        if old.name != name and not old.name.endswith(".tmp"):
+            old.unlink()
+    if copy_if_changed(path, DEST / name):
+        log(f"{stem} <- {path}")
+    return name
+
+
+CURSOR_NAME = "qs-greeter-cursor"  # fixed name the greeter's XCURSOR_THEME points at
+HYPR_ENV_FILES = [HOME / ".config/hypr/custom/env.lua", HOME / ".config/hypr/hyprland/env.lua"]
+ICON_DIRS = [HOME / ".local/share/icons", HOME / ".icons", Path("/usr/local/share/icons"), Path("/usr/share/icons")]
+
+
+def cursor_theme_name() -> str:
+    """The desktop's cursor theme. custom/execs.lua writes it to gsettings at every
+    login (custom/theme.lua picks it per machine), so gsettings is the source of
+    truth; the env.lua text no longer names it literally."""
+    import re
+    import subprocess
+    try:
+        name = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "cursor-theme"],
+                              capture_output=True, text=True, timeout=5).stdout.strip().strip("'")
+        if name:
+            return name
+    except (OSError, subprocess.SubprocessError):
+        pass
+    if os.environ.get("XCURSOR_THEME"):
+        return os.environ["XCURSOR_THEME"]
+    for f in HYPR_ENV_FILES:
+        if f.is_file():
+            m = re.search(r'hl\.env\(\s*"XCURSOR_THEME"\s*,\s*"([^"]+)"', f.read_text())
+            if m:
+                return m.group(1)
+    return ""
+
+
+def sync_cursor():
+    """Copy the desktop's XCursor theme to DEST/icons/qs-greeter-cursor."""
+    name = cursor_theme_name()
+    src = next((d / name for d in ICON_DIRS if name and (d / name / "cursors").is_dir()), None)
+    if src is None:
+        if name:
+            log(f"cursor theme '{name}' not found as an XCursor theme, greeter keeps its default")
+        return
+    dst = DEST / "icons" / CURSOR_NAME
+    stamp = f"{src} {max(p.stat().st_mtime for p in src.rglob('*'))}\n"
+    if (dst / ".source").is_file() and (dst / ".source").read_text() == stamp:
+        return
+    tmp = DEST / "icons" / (CURSOR_NAME + ".tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    shutil.copytree(src, tmp, symlinks=True)
+    for p in [tmp, *tmp.rglob("*")]:
+        if not p.is_symlink():
+            p.chmod(0o755 if p.is_dir() else 0o644)
+    (tmp / ".source").write_text(stamp)
+    shutil.rmtree(dst, ignore_errors=True)
+    tmp.rename(dst)
+    log(f"cursor <- {src}")
+
+
+def main():
+    if not DEST.is_dir() or not os.access(DEST, os.W_OK):
+        print(f"qs-greeter-sync: {DEST} is missing or not writable.\n"
+              f"Create it once with: sudo install -d -o {getpass.getuser()} -m 755 {DEST}", file=sys.stderr)
+        return 1
+
+    cfg = json.loads(CONFIG.read_text())
+    bg = cfg.get("background", {})
+    wallpaper = bg.get("lockWall") or bg.get("wallpaperPath", "")
+    if Path(wallpaper).suffix.lower() in VIDEO_EXTS:
+        wallpaper = bg.get("thumbnailPath", "")
+    profile = cfg.get("profile", {})
+
+    user_json = DEST / "user.json"
+    try:
+        data = json.loads(user_json.read_text())
+    except (OSError, ValueError):
+        data = {}
+    data.update({
+        "username": getpass.getuser(),
+        "displayName": (profile.get("displayName") or "").strip(),
+        "wallpaper": place(wallpaper, "wallpaper"),
+        "avatar": place(profile.get("avatarPicture", ""), "avatar"),
+        # end-4's night light schedule, so the login screen gets it too
+        "nightLight": {
+            "automatic": bool(cfg.get("light", {}).get("night", {}).get("automatic", False)),
+            "from": cfg.get("light", {}).get("night", {}).get("from", "19:00"),
+            "to": cfg.get("light", {}).get("night", {}).get("to", "06:30"),
+            "temperature": cfg.get("light", {}).get("night", {}).get("colorTemperature", 5000),
+        },
+        # end-4's "centered wallpaper" lock look: the image inside a Material shape
+        "centered": {
+            "enabled": bool(bg.get("centeredWallpaper", False)),
+            "shape": bg.get("centeredWallpaperShape", "Cookie12Sided"),
+            "size": bg.get("centeredWallpaperSize", 400),
+            "color": bg.get("centeredWallpaperColor", "secondaryContainer"),
+        },
+    })
+
+    colors = GENERATED / "colors-lock.json"
+    if not colors.is_file():
+        colors = GENERATED / "colors.json"
+    if colors.is_file() and copy_if_changed(colors, DEST / "colors.json"):
+        log(f"colors <- {colors}")
+
+    fonts = DEST / "fonts"
+    fonts.mkdir(mode=0o755, exist_ok=True)
+    for d in FONT_DIRS:
+        found = sorted(d.rglob("GoogleSansFlex*.ttf")) if d.is_dir() else []
+        if found:
+            if copy_if_changed(found[0], fonts / "GoogleSansFlex.ttf"):
+                log(f"font <- {found[0]}")
+            break
+
+    sync_cursor()
+
+    new = json.dumps(data, indent=2) + "\n"
+    if not user_json.exists() or user_json.read_text() != new:
+        tmp = user_json.with_name("user.json.tmp")
+        tmp.write_text(new)
+        tmp.chmod(0o644)
+        tmp.replace(user_json)
+        log("user.json updated")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

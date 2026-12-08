@@ -1,0 +1,12 @@
+# What this rice uses on top of end-4's dots (their installer brings the rest:
+# Hyprland, Quickshell, kitty, fish, starship, fuzzel, cava, matugen, fonts, ...)
+eza
+btop
+fastfetch
+thunar
+thunar-archive-plugin
+adw-gtk-theme
+flat-remix
+bibata-cursor-theme-bin
+ttf-jetbrains-mono-nerd
+jq

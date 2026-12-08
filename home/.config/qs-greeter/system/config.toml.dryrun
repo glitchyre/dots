@@ -1,0 +1,10 @@
+# greetd + Quickshell greeter (see /etc/greetd/qs-greeter/README.md)
+# DRY RUN: runs on VT7 next to Ly and checks the password without starting a session.
+[terminal]
+vt = 7
+
+[default_session]
+command = "env QS_GREETER_DRYRUN=1 HOME=/var/cache/qs-greeter XDG_CACHE_HOME=/var/cache/qs-greeter XDG_STATE_HOME=/var/cache/qs-greeter XCURSOR_PATH=/var/lib/qs-greeter/icons:/usr/share/icons XCURSOR_THEME=qs-greeter-cursor XCURSOR_SIZE=32 Hyprland --config /etc/greetd/qs-greeter/hyprland.lua"
+# Fallback without Hyprland (no input settings, default pointer acceleration):
+# command = "env QS_GREETER_DRYRUN=1 HOME=/var/cache/qs-greeter XDG_CACHE_HOME=/var/cache/qs-greeter XDG_STATE_HOME=/var/cache/qs-greeter cage -s -d -- qs -p /etc/greetd/qs-greeter"
+user = "greeter"

@@ -1,0 +1,19 @@
+-- This file will not be overwritten across dots-hyprland updates.
+
+local theme = require("custom.theme")
+
+hl.on("hyprland.start", function()
+	-- Cursor everywhere (hypr/xcursor via setcursor, GNOME via gsettings, KDE via kcminputrc)
+	hl.exec_cmd(("hyprctl setcursor %s %d"):format(theme.cursor, theme.cursor_size))
+	hl.exec_cmd(("gsettings set org.gnome.desktop.interface cursor-theme '%s'"):format(theme.cursor))
+	hl.exec_cmd(("gsettings set org.gnome.desktop.interface cursor-size %d"):format(theme.cursor_size))
+	hl.exec_cmd(("kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme '%s'"):format(theme.cursor))
+	hl.exec_cmd(("kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize %d"):format(theme.cursor_size))
+
+	-- Icons: only repair a theme that isn't installed here (e.g. the Osage icons on a
+	-- machine they weren't copied to). A theme picked in Settings is left alone.
+	hl.exec_cmd(([[bash -c 't=$(gsettings get org.gnome.desktop.interface icon-theme | tr -d "'\''"); for d in ~/.local/share/icons ~/.icons /usr/share/icons; do [ -f "$d/$t/index.theme" ] && exit 0; done; ~/.config/quickshell/end4-pC/scripts/theming/set-icon-theme.sh %s']]):format(theme.icons))
+end)
+
+-- Games that mute themselves when they lose focus
+require("custom.mute_unfocused")

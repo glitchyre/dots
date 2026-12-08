@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# qs-greeter.run: installs or updates the Quickshell greeter (greetd) from
+# ~/.config/qs-greeter. Run it after changing the greeter:   ~/qs-greeter.run
+set -euo pipefail
+# The real folder: ~/.config/qs-greeter is a symlink into ~/dotfiles, and copying the
+# symlink itself would leave /etc pointing into a home folder the greeter can't read.
+SRC="$(readlink -f "$HOME/.config/qs-greeter")"
+step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+
+step "Asking for sudo once"
+sudo -v
+
+step "Greeter folders (only created on a machine's first run)"
+# assets the sync copies in (wallpaper, colors, avatar, cursor): owned by you
+[ -d /var/lib/qs-greeter ] || sudo install -d -o "$USER" -g "$USER" -m 755 /var/lib/qs-greeter
+# the greeter user's own home/cache: private to it
+[ -d /var/cache/qs-greeter ] || sudo install -d -o greeter -g greeter -m 700 /var/cache/qs-greeter
+echo "  /var/lib/qs-greeter, /var/cache/qs-greeter"
+
+step "Copying the greeter to /etc/greetd/qs-greeter"
+sudo cp -rT "$SRC" /etc/greetd/qs-greeter
+
+step "Installing system files (only the ones that changed)"
+inst() { # inst SOURCE DEST
+    if cmp -s "$1" "$2" 2>/dev/null; then
+        echo "  ok       $2"
+    else
+        sudo install -Dm644 "$1" "$2"
+        echo "  updated  $2"
+    fi
+}
+inst "$SRC/system/config.toml.final" /etc/greetd/config.toml
+inst "$SRC/system/pam.d-greetd" /etc/pam.d/greetd
+for u in pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service; do
+    inst "$SRC/system/no-greeter-audio.conf" "/etc/systemd/user/$u.d/no-greeter-audio.conf"
+done
+
+step "Checking"
+diff -rq "$SRC" /etc/greetd/qs-greeter && echo "  greeter code: installed copy matches"
+grep -qF '["/usr/bin/start-hyprland"]' /etc/greetd/qs-greeter/Theme.qml && echo "  session command: /usr/bin/start-hyprland"
+[ "$(systemctl is-enabled greetd)" = enabled ] && echo "  greetd: enabled"
+
+if [ "${NO_RESTART:-0}" = 1 ]; then   # set by install.sh
+    step "Not restarting greetd now; the login screen takes over at the next boot"
+    exit 0
+fi
+
+step "Restarting greetd: switching to the login screen on VT1 in 3 seconds"
+echo "  Log in there. Ctrl+Alt+F2 / F3 brings you back to this console."
+sleep 3
+sudo systemctl restart greetd
