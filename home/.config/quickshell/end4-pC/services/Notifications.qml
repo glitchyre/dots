@@ -5,6 +5,7 @@ import qs.modules.common
 import qs
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Notifications
 
@@ -243,6 +244,29 @@ Singleton {
         });
     }
 
+    // Focuses the most recently used window of the app that sent a notification, matched by
+    // window class against its desktop entry and app name. A window on a hidden special
+    // workspace (Discord, Steam...) opens that workspace. Returns whether a window was found.
+    function focusSenderWindow(appName, desktopEntry) {
+        const norm = s => String(s ?? "").toLowerCase().replace(/\.desktop$/, "").trim();
+        const keys = new Set();
+        const add = s => { const k = norm(s); if (k.length >= 2) keys.add(k); };
+        for (const raw of [desktopEntry, appName]) {
+            const k = norm(raw);
+            add(k);
+            add(k.replace(/\s+/g, "-"));
+            const last = k.split(".").pop(); // dev.vencord.Vesktop -> vesktop
+            if (last.length >= 3) add(last);
+        }
+        if (desktopEntry) add(DesktopEntries.byId(desktopEntry)?.startupClass);
+        const win = HyprlandData.windowList
+            .filter(w => keys.has(norm(w.class)) || keys.has(norm(w.initialClass)))
+            .sort((a, b) => (a.focusHistoryID ?? 1e9) - (b.focusHistoryID ?? 1e9))[0];
+        if (!win) return false;
+        Hyprland.dispatch(`hl.dsp.focus({ window = "address:${win.address}" })`);
+        return true;
+    }
+
     function attemptInvokeAction(id, notifIdentifier) {
         console.log("[Notifications] Attempting to invoke action with identifier: " + notifIdentifier + " for notification ID: " + id);
         const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
@@ -251,6 +275,11 @@ Singleton {
             const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
             const action = notifServerNotif.actions.find((action) => action.identifier === notifIdentifier);
             // console.log("Action found: " + JSON.stringify(action));
+            // The default action is "open this" ("Show", "Open"...): also bring up the sending app's
+            // window first, while it surely still exists (Vencord's "updated, click to restart"
+            // restarts Discord instead of showing it)
+            if (action && notifIdentifier === "default")
+                root.focusSenderWindow(notifServerNotif.appName, notifServerNotif.desktopEntry);
             if (action) {
                 action.invoke();
             } else {
