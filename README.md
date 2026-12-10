@@ -10,7 +10,7 @@ Quickshell login screen, and the terminal and theming configs that go with it.
 |---|---|
 | `home/.config/hypr` | Hyprland (Lua config). `hyprland/` is end-4's stock config; all my changes live in `custom/` |
 | `home/.config/quickshell/end4-pC` | the shell (bar, sidebars, overview, settings, lock screen, ...) |
-| `home/.config/illogical-impulse` | the shell's settings and the "osage" preset |
+| `home/.config/illogical-impulse` | the shell's settings |
 | `home/.config/qs-greeter` | the login screen: a greetd greeter styled like end-4's lock screen |
 | `home/.config/{kitty,fish,starship.toml,fuzzel,fastfetch,cava,btop,matugen,...}` | terminal, launcher and theming |
 | `home/.local/bin` | small helpers the configs use (`vrr`, the greeter sync, ...) |
