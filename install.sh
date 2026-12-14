@@ -50,7 +50,8 @@ do_packages() {
     # runit: each service comes in its own small package (the systemd units ship inside the main one)
     [ $INIT = runit ] && pkgs+=$'\n'"networkmanager-runit bluez-runit power-profiles-daemon-runit"
     # shellcheck disable=SC2086
-    run "$helper" -S --needed $pkgs
+    run "$helper" -S --needed $pkgs \
+        || say "some packages didn't install (see above); the other steps still run. Re-run: ./install.sh packages"
 }
 
 do_python() {

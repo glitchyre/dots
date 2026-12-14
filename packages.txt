@@ -17,10 +17,12 @@ ttf-material-symbols-variable ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoj
 
 # Clipboard, screenshots, recording, OCR, translation, song search, calculator
 cliphist wl-clipboard wtype ydotool slurp swappy wf-recorder tesseract tesseract-data-eng
-imagemagick translate-shell songrec libqalculate microtex-git
+imagemagick translate-shell songrec libqalculate
+# Left out: LaTeX in the AI chat wants end-4's own MicroTeX build in /opt/MicroTeX
+# (illogical-impulse-microtex-git in end-4's repo); the AUR microtex-git installs elsewhere.
 
 # Sound, brightness, battery, network, Bluetooth, keyring
-pipewire-pulse wireplumber pavucontrol-qt playerctl libdbusmenu-gtk3
+pipewire-pulse wireplumber rtkit pavucontrol-qt playerctl libdbusmenu-gtk3
 geoclue brightnessctl ddcutil upower power-profiles-daemon gnome-keyring networkmanager
 bluez bluez-utils bluedevil plasma-nm systemsettings dolphin polkit-kde-agent
 
