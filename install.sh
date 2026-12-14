@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
-# install.sh: put this rice on top of end-4's dots (install those first). Anything it
-# would replace is moved to a backup folder first, never deleted. Safe to re-run.
+# install.sh: set this rice up on an Arch-based system (Arch, CachyOS, Artix, ...), with
+# systemd or runit. Anything it would replace is moved to a backup folder first, never
+# deleted. Safe to re-run.
 #
-#   ./install.sh                 packages, links, services, themes
+#   ./install.sh                 packages, python, fonts, links, services, themes
 #   ./install.sh --dry-run       show what would happen, change nothing
 #   ./install.sh links themes    run only some steps
-#   ./install.sh greeter         the login screen (replaces your display manager; opt-in)
+#   ./install.sh greeter         the login screen (replaces your display manager; opt-in, systemd only)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 BACKUP="$HOME/.local/share/dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
-DEFAULT_STEPS=(packages links services themes)
-ALL_STEPS=(packages links services themes greeter)
+DEFAULT_STEPS=(packages python fonts links services themes)
+ALL_STEPS=(packages python fonts links services themes greeter)
+VENV="$HOME/.local/state/quickshell/.venv"   # ILLOGICAL_IMPULSE_VIRTUAL_ENV in hypr/hyprland/env.lua
 
 DRY=0
 STEPS=()
 for a in "$@"; do
     case "$a" in
         --dry-run) DRY=1 ;;
-        -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
         *) STEPS+=("$a") ;;
     esac
 done
@@ -29,18 +31,46 @@ say()  { printf '  %s\n' "$*"; }
 W() { [ $DRY = 1 ] && printf 'would '; true; }
 run()  { if [ $DRY = 1 ]; then printf '  would run: %s\n' "$*"; else "$@"; fi; }
 has_step() { local s; for s in "${STEPS[@]}"; do [ "$s" = "$1" ] && return 0; done; return 1; }
-entries() { [ -f "$1" ] && sed 's/#.*//' "$1" | awk 'NF' || true; }
+entries() { [ -f "$1" ] && sed 's/#.*//' "$1" | awk 'NF' | tr -s ' \t' '\n' || true; }
 aur() { if command -v paru >/dev/null; then echo paru; elif command -v yay >/dev/null; then echo yay; fi; }
 
-[ -d "$HOME/.config/quickshell/ii" ] || [ -d "$HOME/.config/hypr" ] \
-    || say "note: end-4's dots don't seem to be installed; this rice is built on them (see README)"
+# The init system decides how services are turned on
+if [ -d /run/systemd/system ]; then INIT=systemd
+elif [ -d /run/runit ]; then INIT=runit
+else INIT=other; fi
+RUNSVDIR=/etc/runit/runsvdir/default                  # Artix
+[ -d "$RUNSVDIR" ] || RUNSVDIR=/var/service           # Void
+say "init: $INIT   $([ $DRY = 1 ] && echo '(dry run: nothing will change)')"
 
 do_packages() {
     step "Packages"
     local helper; helper="$(aur)"
     [ -n "$helper" ] || { say "needs paru or yay for the AUR packages; skipped"; return 0; }
-    # shellcheck disable=SC2046
-    run "$helper" -S --needed $(entries "$REPO/packages.txt")
+    local pkgs; pkgs=$(entries "$REPO/packages.txt")
+    # runit: each service comes in its own small package (the systemd units ship inside the main one)
+    [ $INIT = runit ] && pkgs+=$'\n'"networkmanager-runit bluez-runit power-profiles-daemon-runit"
+    # shellcheck disable=SC2086
+    run "$helper" -S --needed $pkgs
+}
+
+do_python() {
+    step "Python packages for the shell (${VENV/#$HOME/~})"
+    command -v uv >/dev/null || [ $DRY = 1 ] || { say "needs uv (in packages.txt); skipped"; return 0; }
+    [ -x "$VENV/bin/python" ] || run uv venv --python 3.12 "$VENV"
+    run uv pip install --python "$VENV/bin/python" -r "$REPO/requirements.txt"
+}
+
+do_fonts() {
+    step "Fonts"
+    # The shell's main font, Google Sans Flex (SIL Open Font License), isn't packaged
+    if fc-list | grep -q 'Google Sans Flex'; then say "ok       Google Sans Flex"; return 0; fi
+    local dir="$HOME/.local/share/fonts/google-sans-flex"
+    local url=https://raw.githubusercontent.com/google/fonts/main/ofl/googlesansflex
+    run mkdir -p "$dir"
+    run curl -fL --retry 2 -o "$dir/GoogleSansFlex.ttf" "$url/GoogleSansFlex%5BROND%2Copsz%2Cslnt%2Cwdth%2Cwght%5D.ttf"
+    run curl -fL --retry 2 -o "$dir/OFL.txt" "$url/OFL.txt"
+    run fc-cache -f "$dir"
+    say "$(W)install Google Sans Flex"
 }
 
 link_one() {   # link_one <source in repo> <path under ~>
@@ -64,7 +94,7 @@ do_links() {
     local a b
     while read -r a b; do
         if [ -n "$b" ]; then link_one "$a" "$b"; else link_one "home/$a" "$a"; fi
-    done < <(entries "$REPO/links.txt")
+    done < <(sed 's/#.*//' "$REPO/links.txt" | awk 'NF')
     step "Copying files apps like to rewrite (only if missing)"
     local f
     while read -r f; do
@@ -74,10 +104,34 @@ do_links() {
 }
 
 do_services() {
-    step "Services"
-    run systemctl --user daemon-reload
-    # The shell is the polkit agent; end-4's installer enables hyprpolkitagent, which would steal it.
-    run systemctl --user mask hyprpolkitagent.service || true
+    step "Services ($INIT)"
+    case $INIT in
+    systemd)
+        run systemctl --user daemon-reload
+        # The shell is the polkit agent; end-4's installer enables hyprpolkitagent, which would steal it.
+        run systemctl --user mask hyprpolkitagent.service || true
+        # Networking is left as your install set it up; the shell's network menu wants NetworkManager.
+        local u
+        for u in bluetooth power-profiles-daemon; do
+            run sudo systemctl enable --now "$u.service" || say "could not enable $u (is its package installed?)"
+        done
+        ;;
+    runit)
+        # A service is on when its folder in /etc/runit/sv is linked into the runsvdir
+        local s
+        for s in NetworkManager bluetoothd power-profiles-daemon; do
+            if [ -e "$RUNSVDIR/$s" ]; then say "ok       $s"
+            elif [ -d "/etc/runit/sv/$s" ]; then run sudo ln -s "/etc/runit/sv/$s" "$RUNSVDIR/"; say "$(W)turn on $s"
+            else say "no runit service for $s (install its -runit package)"; fi
+        done
+        # No display manager without systemd yet: log in on tty1 and Hyprland starts. Sound
+        # (artix-pipewire-launcher) comes up with Hyprland, see hypr/custom/execs.lua.
+        link_one home/.config/fish/auto-Hypr.fish .config/fish/conf.d/auto-Hypr.fish
+        ;;
+    *)
+        say "unknown init system: turn on NetworkManager, bluetooth and power-profiles-daemon yourself"
+        ;;
+    esac
 }
 
 do_themes() {
@@ -104,6 +158,7 @@ do_themes() {
 
 do_greeter() {
     step "Login screen (greetd + Quickshell greeter)"
+    [ $INIT = systemd ] || { say "the greeter needs systemd for now; skipped (log in on tty1 instead)"; return 0; }
     local helper; helper="$(aur)"
     if [ -n "$helper" ]; then run "$helper" -S --needed greetd cage; else run sudo pacman -S --needed greetd cage; fi
     [ -L "$HOME/.config/qs-greeter" ] || link_one home/.config/qs-greeter .config/qs-greeter
@@ -120,4 +175,5 @@ for s in "${ALL_STEPS[@]}"; do
 done
 step "Done"
 [ $DRY = 1 ] && say "dry run: nothing was changed."
-say "Log out and back in (or reboot) to load everything."
+if [ $INIT = runit ]; then say "Log out, then log in on tty1: Hyprland starts by itself."
+else say "Log out and back in (or reboot) to load everything."; fi

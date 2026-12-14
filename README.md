@@ -1,6 +1,6 @@
 # dots
 
-My Hyprland rice on CachyOS: end-4's **illogical-impulse** Quickshell shell, through the
+My Hyprland rice on CachyOS, also set up for Artix with runit: end-4's **illogical-impulse** Quickshell shell, through the
 [pctrade/end4-pC](https://github.com/pctrade/end4-pC) fork, plus my own changes, a
 Quickshell login screen, and the terminal and theming configs that go with it.
 
@@ -27,8 +27,11 @@ Some of my changes to the shell:
 
 ## Install
 
-1. Install [end-4's dots](https://github.com/end-4/dots-hyprland) first. This rice runs
-   on top of them, and their installer brings the dependencies.
+Works on Arch-based systems (Arch, CachyOS, Artix, ...) with systemd or runit. You don't
+need end-4's dots installed: this brings everything the rice needs.
+
+1. Have `paru` or `yay`. On Artix, also turn on Arch's `[extra]` repo first
+   (`artix-archlinux-support`): a few packages come from there.
 2. Then:
 
        git clone https://github.com/glitchyre/dots.git ~/dots
@@ -36,11 +39,15 @@ Some of my changes to the shell:
        ./install.sh --dry-run     # see what it would do
        ./install.sh
 
-   It symlinks the configs into `~` (anything it replaces goes to
-   `~/.local/share/dotfiles-backup/`), installs the few extra packages in
-   `packages.txt`, and sets the GTK, icon and cursor themes.
+   It installs the packages in `packages.txt`, the shell's Python helpers (into
+   `~/.local/state/quickshell/.venv`) and the Google Sans Flex font, symlinks the configs
+   into `~` (anything it replaces goes to `~/.local/share/dotfiles-backup/`), turns on
+   Bluetooth and power profiles, and sets the GTK, icon and cursor themes.
 3. Optional, the login screen: `./install.sh greeter`. It installs greetd and **replaces
-   your current display manager** (sddm, ly, ...).
+   your current display manager** (sddm, ly, ...). systemd only for now.
+
+Without systemd (runit) there's no login screen: log in on tty1 and Hyprland starts by
+itself, with its own D-Bus session and PipeWire (`artix-pipewire-launcher`).
 
 Things to change for your machine:
 

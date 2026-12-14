@@ -1,12 +1,32 @@
-# What this rice uses on top of end-4's dots (their installer brings the rest:
-# Hyprland, Quickshell, kitty, fish, starship, fuzzel, cava, matugen, fonts, ...)
-eza
-btop
-fastfetch
-thunar
-thunar-archive-plugin
-adw-gtk-theme
-flat-remix
-bibata-cursor-theme-bin
-ttf-jetbrains-mono-nerd
-jq
+# Everything the rice needs, so end-4's installer isn't required. install.sh installs these
+# with paru or yay (four of them come from the AUR). On Artix, turn on Arch's [extra] repo
+# first (artix-archlinux-support): swappy, matugen, songrec, ydotool, translate-shell and
+# the Material Symbols font come from there.
+
+# Hyprland
+hyprland hypridle hyprlock hyprpicker hyprsunset hyprshot
+xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk xdg-desktop-portal-kde
+
+# The shell (Quickshell) and the Qt modules it imports
+quickshell qt6-5compat qt6-positioning qt6-imageformats kirigami syntax-highlighting
+
+# Terminal, launcher, theming
+kitty fish starship eza fastfetch btop cava matugen fuzzel wlogout
+adw-gtk-theme flat-remix bibata-cursor-theme-bin
+ttf-material-symbols-variable ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
+
+# Clipboard, screenshots, recording, OCR, translation, song search, calculator
+cliphist wl-clipboard wtype ydotool slurp swappy wf-recorder tesseract tesseract-data-eng
+imagemagick translate-shell songrec libqalculate microtex-git
+
+# Sound, brightness, battery, network, Bluetooth, keyring
+pipewire-pulse wireplumber pavucontrol-qt playerctl libdbusmenu-gtk3
+geoclue brightnessctl ddcutil upower power-profiles-daemon gnome-keyring networkmanager
+bluez bluez-utils bluedevil plasma-nm systemsettings dolphin polkit-kde-agent
+
+# Files
+thunar thunar-archive-plugin gvfs
+
+# Tools the shell's scripts call, and what its Python helpers build against
+bc curl wget ripgrep jq xdg-user-dirs rsync go-yq glib2 uv cmake clang
+gtk4 libadwaita libsoup3 libportal-gtk4 gobject-introspection

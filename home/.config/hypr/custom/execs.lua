@@ -13,6 +13,10 @@ hl.on("hyprland.start", function()
 	-- Icons: only repair a theme that isn't installed here (e.g. the Osage icons on a
 	-- machine they weren't copied to). A theme picked in Settings is left alone.
 	hl.exec_cmd(([[bash -c 't=$(gsettings get org.gnome.desktop.interface icon-theme | tr -d "'\''"); for d in ~/.local/share/icons ~/.icons /usr/share/icons; do [ -f "$d/$t/index.theme" ] && exit 0; done; ~/.config/quickshell/end4-pC/scripts/theming/set-icon-theme.sh %s']]):format(theme.icons))
+
+	-- Without systemd there's no user service for ydotool's daemon (clipboard paste, on-screen
+	-- keyboard). It needs write access to /dev/uinput (the input group); skipped without it.
+	hl.exec_cmd("[ -d /run/systemd/system ] || ! [ -w /dev/uinput ] || ydotoold")
 end)
 
 -- Games that mute themselves when they lose focus
