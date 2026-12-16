@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import qs.modules.common
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 /**
@@ -18,7 +19,20 @@ Singleton {
     readonly property real hardMaxValue: 2.00 // People keep joking about setting volume to 5172% so...
     property string audioTheme: Config.options.sounds.theme
     property real value: sink?.audio?.volume ?? 0
-    
+
+    // Mic volume lock. A pipewire-pulse block-source-volume rule (this file, installed with
+    // sudo) stops PulseAudio clients such as Discord's auto gain from changing the mic. The
+    // shell talks to PipeWire directly and would slip past it, so while the file exists its
+    // mic slider is disabled too. `wpctl set-volume` still works for a deliberate change.
+    readonly property bool sourceVolumeLocked: micLockFile.loaded
+    FileView {
+        id: micLockFile
+        path: "/etc/pipewire/pipewire-pulse.conf.d/90-lock-mic-volume.conf"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+    }
+
     function friendlyDeviceName(node) {
         return (node.nickname || node.description || Translation.tr("Unknown"));
     }

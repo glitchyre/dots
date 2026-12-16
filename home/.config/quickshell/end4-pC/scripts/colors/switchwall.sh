@@ -324,8 +324,15 @@ switch() {
         for i in "${!colors_lock_watch_paths[@]}"; do
             watch_path="${colors_lock_watch_paths[$i]}"
             if [[ -f "$watch_path" ]]; then
-                backup_path="$(mktemp)"
-                cp "$watch_path" "$backup_path"
+                # The lock colors are made by overwriting the theme's own files and putting them back
+                # afterwards. A backup that failed (a full /tmp leaves an empty file) used to be put
+                # back anyway and emptied the shell's colors and the GTK themes. Check each one, and
+                # if any is not an exact copy, leave every file alone and skip the lock colors.
+                backup_path="$(mktemp)" && cp "$watch_path" "$backup_path" && cmp -s "$watch_path" "$backup_path" || {
+                    echo "colors_lock: could not back up $watch_path (is /tmp full?); the theme is left as it was" >&2
+                    rm -f -- "$backup_path" "${colors_lock_backups[@]}"
+                    return 1
+                }
                 colors_lock_backups[$i]="$backup_path"
             fi
         done
