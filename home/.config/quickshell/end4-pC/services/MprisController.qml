@@ -70,8 +70,16 @@ Singleton {
 				}
 			}
 
+			// Follow the player that starts playing. Any state change used to take over, so pausing a
+			// browser tab while mpd played made the paused tab current: nothing "played", and cava and
+			// the visualizers stopped. When the tracked player stops, move to one still playing, if any.
 			function onPlaybackStateChanged() {
-				if (root.trackedPlayer !== modelData) root.trackedPlayer = modelData;
+				if (modelData.isPlaying) {
+					root.trackedPlayer = modelData;
+				} else if (root.trackedPlayer === modelData) {
+					const playing = Mpris.players.values.find(p => p.isPlaying && root.isRealPlayer(p));
+					if (playing) root.trackedPlayer = playing;
+				}
 			}
 		}
 	}
