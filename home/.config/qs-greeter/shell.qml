@@ -26,6 +26,10 @@ ShellRoot {
     property bool hasPending: false
     property bool awaitingPrompt: false // PAM asked something beyond the password
     property bool createWhenIdle: false
+    // The last attempt ended in a wrong password. greetd ends that attempt itself, so cleaning it up
+    // afterwards can come back as an error ("unable to send message: ..."), which used to replace
+    // "Incorrect password" on screen. Until the next submit, such errors only go to the log.
+    property bool authFailed: false
 
     function submit() {
         if (root.busy || root.leaving)
@@ -39,6 +43,7 @@ ShellRoot {
             return;
         }
         root.failed = false;
+        root.authFailed = false;
         root.message = "";
         root.busy = true;
 
@@ -177,12 +182,18 @@ ShellRoot {
         }
         function onAuthFailure(message) {
             console.log("[greeter] auth failure:", message);
+            root.authFailed = true;
             root.fail("Incorrect password");
         }
         function onError(error) {
             console.warn("[greeter] greetd error:", error);
-            root.fail(error);
-            Greetd.cancelSession();
+            if (root.authFailed) {
+                root.busy = false;   // keep "Incorrect password" on screen; this is the failed attempt's cleanup
+            } else {
+                root.fail(error);
+            }
+            if (Greetd.state !== GreetdState.Inactive)
+                Greetd.cancelSession();
         }
         function onReadyToLaunch() {
             root.leave();

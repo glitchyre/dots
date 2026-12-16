@@ -39,6 +39,9 @@ hl.config({
 		-- (e.g. rio) render washed out/desaturated next to ones that do
 		-- (e.g. kitty). Force sRGB globally to match. 3 = srgb.
 		cm_sdr_eotf = 3,
+		-- No HDR on this monitor (2026-12-16): switching it into HDR flashes the screen and turns
+		-- the picture red. 0 = no app (mpv, games) can put it in HDR mode.
+		cm_auto_hdr = 0,
 	},
 })
 

@@ -4,16 +4,17 @@
 -- nwg-displays regenerates ~/.config/hypr/monitors.lua on every apply and
 -- writes its own `bitdepth` and `vrr` into it. This file wraps hl.monitor()
 -- before monitors.lua runs, so every monitor rule nwg-displays writes gets:
---   * bitdepth = 8: the desktop stays 8-bit (the user's choice). 10-bit games
---     still scan out fine: since aquamarine 0.16 the link's max bpc no longer
---     follows the game's buffer, so there's no modeset (black screen) on
---     alt-tab, and no per-game `bitdepth run` script any more (removed
---     2026-12-06).
+--   * bitdepth = 10 (back to 10-bit on 2026-12-16; it was 8 while 8<->10 bit
+--     switches caused a modeset). Since aquamarine 0.16 the link's max bpc no
+--     longer follows a fullscreen app's buffer, so 8- and 10-bit games and
+--     videos scan out with no black screen on alt-tab. HDR is still off on the
+--     desktop: Hyprland only switches the monitor to HDR for a fullscreen app
+--     that asks for it (render:cm_auto_hdr, e.g. mpv playing an HDR video).
 --   * no vrr key: a per-monitor vrr silently overrides misc:vrr in
 --     custom/general.lua, which stays in control.
 -- Mode, position and scale still come from nwg-displays.
 -- ============================================================
-local DESKTOP_BITDEPTH = 8
+local DESKTOP_BITDEPTH = 10
 
 local monitor = hl.monitor
 hl.monitor = function(rule, ...)
