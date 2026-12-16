@@ -129,3 +129,21 @@ for i = 1, 10 do
 end
 -- Toggle floating — caelestia used Super+Space (end-4 default is Super+Alt+Space)
 hl.bind("SUPER + Space", hl.dsp.window.float({ action = "toggle" }), { description = "Window: Float/Tile (caelestia)" })
+
+-- Media keys go to the player that's playing (custom/scripts/media.sh). end-4's plain `playerctl`
+-- went to whichever player was listed first, so with a paused Zen tab and mpd playing, next/prev/
+-- play-pause hit Zen.
+local media = "~/.config/hypr/custom/scripts/media.sh "
+for _, key in ipairs({ "XF86AudioNext", "XF86AudioPrev", "XF86AudioPlay", "XF86AudioPause",
+	"SUPER + SHIFT + N", "SUPER + SHIFT + B", "SUPER + SHIFT + P", "SUPER + SHIFT + ALT + mouse:275", "SUPER + SHIFT + ALT + mouse:276" }) do
+	hl.unbind(key)
+end
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd(media .. "next"), { locked = true })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd(media .. "previous"), { locked = true })
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd(media .. "play-pause"), { locked = true })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd(media .. "play-pause"), { locked = true })
+hl.bind("SUPER + SHIFT + N", hl.dsp.exec_cmd(media .. "next"), { locked = true, description = "Media: Next track" })
+hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd(media .. "previous"), { locked = true, description = "Media: Previous track" })
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd(media .. "play-pause"), { locked = true, description = "Media: Play/pause media" })
+hl.bind("SUPER + SHIFT + ALT + mouse:275", hl.dsp.exec_cmd(media .. "previous"))
+hl.bind("SUPER + SHIFT + ALT + mouse:276", hl.dsp.exec_cmd(media .. "next"))

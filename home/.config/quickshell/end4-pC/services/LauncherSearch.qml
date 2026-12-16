@@ -409,8 +409,12 @@ Singleton {
                     if (!entry.runInTerminal)
                         entry.execute();
                     else {
-                        // Probably needs more proper escaping, but this will do for now
-                        Quickshell.execDetached(["bash", '-c', `${Config.options.apps.terminal} -e '${StringUtils.shellSingleQuoteEscape(entry.command.join(' '))}'`]);
+                        // Each argument quoted on its own. Joined into one quoted string, the terminal
+                        // looked for a program named e.g. "bash /path/play.sh", and a space in a path
+                        // split it. The entry's Path= is honored too.
+                        const q = s => `'${StringUtils.shellSingleQuoteEscape(s)}'`;
+                        const cd = entry.workingDirectory ? `cd ${q(entry.workingDirectory)} && ` : "";
+                        Quickshell.execDetached(["bash", "-c", `${cd}${Config.options.apps.terminal} -e ${entry.command.map(q).join(" ")}`]);
                     }
                 },
                 comment: entry.comment,

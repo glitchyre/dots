@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Services.Mpris
 import qs
 import qs.services
@@ -18,7 +17,8 @@ AbstractBackgroundWidget {
     // With windows (or a special workspace) over the desktop the bars can't be seen, so they stop
     // following cava and fade out: no ~100 bars redrawn 30 times a second behind windows. cava
     // itself keeps running while the bar's own visualizers need it.
-    readonly property bool desktopShowing: HyprlandData.monitorShowsNothing(root.QsWindow.window?.screen?.name ?? "")
+    property string screenName: ""   // set by WidgetsLoader
+    readonly property bool desktopShowing: HyprlandData.monitorShowsNothing(root.screenName)
     readonly property list<real> points: desktopShowing ? GlobalStates.visualizerPoints : []
 
     property real barWidth: 6

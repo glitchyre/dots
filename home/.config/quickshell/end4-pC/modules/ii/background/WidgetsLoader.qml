@@ -99,6 +99,7 @@ Item {
         id: visualizerComp
         VisualizerWidget {
             showSelectionBorder: false
+            screenName: root.screen.name
             screenWidth: root.screen.width
             screenHeight: root.screen.height
             scaledScreenWidth: root.screen.width

@@ -145,11 +145,15 @@ Singleton {
     // active workspace has no windows. Focus alone can't tell: when a special workspace
     // closes onto an empty workspace, Hyprland only sends `activespecialv2 ,,<mon>` and keeps
     // the hidden window focused/"activated" until the next workspace switch.
+    // The active workspace comes from activeWorkspace when it's on this monitor, as in
+    // hasFullscreenOn(): a workspace switch doesn't refresh the monitor list, so its
+    // activeWorkspace still named the workspace you just left.
     function monitorShowsNothing(monitorName) {
         const mon = root.monitors.find(m => m.name === monitorName);
         if (!mon) return false;
         if ((mon.specialWorkspace?.name ?? "") !== "") return false;
-        return (root.workspaceById[mon.activeWorkspace?.id]?.windows ?? 1) === 0;
+        const wsId = root.activeWorkspace?.monitor === monitorName ? root.activeWorkspace?.id : mon.activeWorkspace?.id;
+        return (root.workspaceById[wsId]?.windows ?? 1) === 0;
     }
 
     function biggestWindowForWorkspace(workspaceId) {
