@@ -30,6 +30,13 @@ WindowDialog {
         Layout.leftMargin: -Appearance.rounding.large
         Layout.rightMargin: -Appearance.rounding.large
     }
+    StyledText {
+        visible: BluetoothStatus.repairAddress !== ""
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        color: Appearance.colors.colOnSurfaceVariant
+        text: Translation.tr("Put %1 in pairing mode now (PS5 controller: hold Create + PS until the light flashes quickly). It pairs by itself when it shows up.").arg(BluetoothStatus.repairName)
+    }
     StyledListView {
         Layout.fillHeight: true
         Layout.fillWidth: true
