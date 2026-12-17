@@ -557,7 +557,7 @@ ContentPage {
                         },
                         {
                             displayName: Translation.tr("Niri Like"),
-                            icon: "mobiledata_arrows",
+                            icon: "swap_vert",
                             value: "niri"
                         }
                     ]
@@ -1149,7 +1149,7 @@ ContentPage {
                 ConfigTextArea {
                     id: liveWallpapersPathField
                     Layout.fillWidth: true
-                    buttonIcon: "video_template"
+                    buttonIcon: "animated_images"
                     text: Translation.tr("Live Wallpaper Folder")
                     placeholderText: Translation.tr("e.g., /home/user/Videos/Wallpapers")
                     fieldWidth: 300
@@ -1300,7 +1300,7 @@ ContentPage {
                 ConfigTextArea {
                     id: expressiveFontField
                     Layout.fillWidth: true
-                    buttonIcon: "mood_heart"
+                    buttonIcon: "heart_smile"
                     text: Translation.tr("Expressive font name (e.g., Space Grotesk)")
                     value: Config.options.appearance.fonts.expressive
                     onValueChanged: {
