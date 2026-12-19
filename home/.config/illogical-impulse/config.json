@@ -101,7 +101,7 @@
                 "sizeMode": "2x2",
                 "x": 1800,
                 "y": 504,
-                "z": 79
+                "z": 110
             },
             "clock": {
                 "color": "",
@@ -173,9 +173,9 @@
                 "showLyrics": false,
                 "showTitles": true,
                 "sizeMode": "1x2",
-                "x": 636,
+                "x": 624,
                 "y": 372,
-                "z": 104
+                "z": 106
             },
             "notes": {
                 "enable": false,
@@ -229,7 +229,7 @@
                 "sizeMode": "1x2",
                 "x": 192,
                 "y": 636,
-                "z": 100
+                "z": 108
             },
             "worldClock": {
                 "clockCount": 1,
@@ -244,7 +244,7 @@
                 ],
                 "x": 192,
                 "y": 372,
-                "z": 103
+                "z": 109
             }
         },
         "widgetsLocked": false
@@ -435,7 +435,7 @@
             "followMouse": 1,
             "kbLayout": "us",
             "numlock": true,
-            "repeatDelay": 250,
+            "repeatDelay": 285,
             "repeatRate": 35,
             "touchpad": {
                 "clickfingerBehavior": false,
@@ -477,7 +477,7 @@
         },
         "night": {
             "automatic": true,
-            "colorTemperature": 2571,
+            "colorTemperature": 1995,
             "from": "22:00",
             "to": "07:00"
         }

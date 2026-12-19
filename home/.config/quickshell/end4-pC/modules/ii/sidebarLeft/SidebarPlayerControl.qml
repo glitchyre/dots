@@ -74,7 +74,13 @@ Item {
     readonly property var volumeStream: playerStreams.find(node => node.ready && node.audio) ?? null
     readonly property bool mprisVolumeUnreliable: /firefox|zen|librewolf|floorp|waterfox|mozilla/i
         .test(`${root.player?.identity ?? ""} ${root.player?.desktopEntry ?? ""}`)
-    readonly property real shownVolume: root.volumeStream ? root.volumeStream.audio.volume : (root.player?.volume ?? 1)
+    // Stream volume is shown and stepped on YouTube's scale: the % is the share of the signal
+    // kept, so 50% = -6 dB like YouTube's own slider. Quickshell's audio.volume is PipeWire's
+    // cubic scale (the volume mixer's numbers), where 50% is already -18 dB, so ordinary-looking
+    // settings ended up far quieter than meant and voices got muddy.
+    function streamToShown(streamVolume) { return Math.pow(streamVolume, 3) }
+    function shownToStream(shown) { return Math.cbrt(shown) }
+    readonly property real shownVolume: root.volumeStream ? root.streamToShown(root.volumeStream.audio.volume) : (root.player?.volume ?? 1)
     readonly property bool shownMuted: root.shownVolume <= 0 || (root.volumeStream?.audio.muted ?? false)
     PwObjectTracker { objects: root.playerStreams } // needed to read/write their volume
 
@@ -97,10 +103,10 @@ Item {
     }
     function changeVolume(delta) {
         if (root.volumeStream) {
-            const v = Math.max(0, Math.min(1, Math.round((root.volumeStream.audio.volume + delta) * 100) / 100))
+            const v = Math.max(0, Math.min(1, Math.round((root.shownVolume + delta) * 100) / 100))
             for (const node of root.playerStreams) {
                 if (!node.ready || !node.audio) continue
-                node.audio.volume = v
+                node.audio.volume = root.shownToStream(v)
                 if (delta > 0) node.audio.muted = false
             }
             root.flashVolume(v)
@@ -118,7 +124,7 @@ Item {
                 if (node.ready && node.audio) node.audio.muted = muted
             }
             if (muted) root.flash("volume_off", Translation.tr("Muted"))
-            else root.flashVolume(root.volumeStream.audio.volume)
+            else root.flashVolume(root.shownVolume)
             return
         }
         if (!root.player || root.mprisVolumeUnreliable) return root.flashNoAudio()

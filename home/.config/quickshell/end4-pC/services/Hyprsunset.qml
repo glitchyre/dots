@@ -21,6 +21,8 @@ import Quickshell.Hyprland
  *   temperature even while identity is active, so it can't tell whether the filter is on.
  * - The minute tick only re-sends the color matrix when the state changes; otherwise it runs
  *   a read-only liveness check. Unlock, monitor hotplug and config reload re-apply at once.
+ * - 2026-12-19: waking from sleep re-applies within ~2 s (wakeWatch), so the lock screen
+ *   already shows the right filter instead of switching only after unlock.
  */
 Singleton {
     id: root
@@ -130,6 +132,8 @@ Singleton {
     function reapply() {
         if (!root.loaded || root.isNiri)
             return;
+        if (root.manualActive !== undefined && Date.now() >= root.manualUntil)
+            root.manualActive = undefined; // the override ran out (e.g. while asleep)
         if (root.manualActive !== undefined) {
             if (root.manualActive) root.enableTemperature();
             else root.disableTemperature();
@@ -331,6 +335,23 @@ Singleton {
         id: reapplyTimer
         interval: 400
         onTriggered: root.reapply()
+    }
+
+    // Waking from sleep. Timers don't count the time asleep, so the schedule used to be
+    // re-checked only at the next minute change (or unlock): the lock screen kept the old
+    // filter, and waking at the same minute it went to sleep (02:32 -> 16:32) made it wait a
+    // whole extra minute. Notice the clock jumping instead and re-apply within ~2 s of waking.
+    Timer {
+        id: wakeWatch
+        interval: 2000
+        running: true
+        repeat: true
+        property real last: Date.now()
+        onTriggered: {
+            const now = Date.now();
+            if (now - last > interval + 30000) reapplyTimer.restart();
+            last = now;
+        }
     }
 
     Connections {
