@@ -34,5 +34,3 @@ if status is-interactive
         alias ssh 'kitten ssh'
     end
 end
-
-thefuck --alias | source
