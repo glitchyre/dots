@@ -2,8 +2,6 @@
 hl.on("hyprland.start", function()
 	-- Bar, wallpaper
 	hl.exec_cmd("$HOME/.config/hypr/hyprland/scripts/start_geoclue_agent.sh")
-	-- stderr kept: if the shell dies, Qt/Wayland's fatal message only ever goes there
-	hl.exec_cmd('qs -c $qsConfig 2>>"$XDG_RUNTIME_DIR/qs-stderr.log"')
 	hl.exec_cmd("$HOME/.config/hypr/custom/scripts/__restore_video_wallpaper.sh")
 
 	-- Core components (authentication, lock screen, notification daemon)

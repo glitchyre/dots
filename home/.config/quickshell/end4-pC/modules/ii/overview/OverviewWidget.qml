@@ -286,6 +286,7 @@ Item {
                                 Hyprland.dispatch(`hl.dsp.focus({ window = "address:${windowData.address}" })`)
                                 event.accepted = true
                             } else if (event.button === Qt.MiddleButton) {
+                                window.closing = true // stop capturing it before it closes
                                 Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${windowData.address}" })`)
                                 event.accepted = true
                             }

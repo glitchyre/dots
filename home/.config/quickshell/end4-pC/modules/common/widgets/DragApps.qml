@@ -392,7 +392,17 @@ Item {
                             required property var modelData
                             padding: 0
 
-                            middleClickAction: () => { windowButton.modelData?.close() }
+                            // Hyprland drops the whole shell when a window closes while it's being
+                            // captured (invalid object / invalid stride, Hyprland 0.56-0.57). So the
+                            // preview captures only while the popup is on screen, and closing a
+                            // window from here stops its capture first.
+                            property bool closing: false
+                            function closeWindow() {
+                                windowButton.closing = true;
+                                windowButton.modelData?.close();
+                            }
+
+                            middleClickAction: () => { windowButton.closeWindow() }
                             onClicked: { windowButton.modelData?.activate() }
 
                             contentItem: ColumnLayout {
@@ -425,7 +435,7 @@ Item {
                                             iconSize: Appearance.font.pixelSize.normal
                                             color: Appearance.m3colors.m3onSurface
                                         }
-                                        onClicked: { windowButton.modelData?.close() }
+                                        onClicked: { windowButton.closeWindow() }
                                     }
                                 }
 
@@ -438,7 +448,8 @@ Item {
                                     ScreencopyView {
                                         id: screencopyView
                                         anchors.centerIn: parent
-                                        captureSource: windowButton.modelData
+                                        captureSource: previewPopup.visible && !windowButton.closing
+                                            ? windowButton.modelData : null
                                         live: true
                                         paintCursor: true
                                         constraintSize: Qt.size(

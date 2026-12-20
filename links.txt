@@ -22,4 +22,5 @@
 .local/bin/qs-greeter-sync
 .local/bin/clean-desktop-entries
 .local/bin/vrr
+.local/bin/qs-keepalive
 scripts/qs-greeter.run    qs-greeter.run

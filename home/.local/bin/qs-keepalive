@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# qs-keepalive: run the shell (Quickshell) and start it again if it crashes.
+#
+# Why: Hyprland (0.56 and 0.57 at least) disconnects a client that destroys a window
+# capture Hyprland never created. That happens when a window closes the instant the shell
+# asks to capture it (window previews), and the shell then exits with code 255: the bar,
+# dock, wallpaper and notifications all vanish. Upstream write-up of the race:
+# https://github.com/kristofferR/omarchy-expose/issues/84
+#
+# A real crash (segfault) is already handled by Quickshell's own crash handler, which
+# relaunches the shell in place; this covers the disconnect, which is a plain exit.
+#
+# Restarts only after a crash. These stop it instead:
+#   - a deliberate quit: `qs kill` exits 0, a plain kill (SIGTERM) exits 143
+#   - logging out (Hyprland no longer answers)
+#   - another copy of the shell already running
+#   - crashing more than 5 times within 2 minutes (a broken config shouldn't loop)
+# While the shell runs, this script only waits for it: no polling, no CPU.
+# Every restart is logged with the time and exit code in $XDG_RUNTIME_DIR/qs-stderr.log.
+#
+# Usage: qs-keepalive [config]   (default: $qsConfig, else end4-pC)
+
+config=${1:-${qsConfig:-end4-pC}}
+log="${XDG_RUNTIME_DIR:-/tmp}/qs-stderr.log"
+recent=()
+
+# Asks Quickshell itself: after a real crash (segfault) its own crash handler relaunches the
+# shell inside the same process as /usr/bin/quickshell, which a process-name check would miss.
+running() { qs list -c "$config" 2>/dev/null | grep -q '^Instance '; }
+
+if running; then
+    echo "qs-keepalive: the $config shell is already running" >&2
+    exit 1
+fi
+
+while :; do
+    qs -c "$config" 2>>"$log"
+    code=$?
+    case $code in 0 | 130 | 143) exit 0 ;; esac  # quit on purpose
+    hyprctl version >/dev/null 2>&1 || exit 0    # Hyprland is gone (logout)
+    running && exit 0                            # another copy was started by hand
+
+    now=$(date +%s)
+    kept=()
+    for t in "${recent[@]}"; do (( now - t < 120 )) && kept+=("$t"); done
+    recent=("${kept[@]}" "$now")
+    if (( ${#recent[@]} > 5 )); then
+        echo "$(date '+%F %T') qs-keepalive: crashed ${#recent[@]} times in 2 minutes, giving up" >>"$log"
+        exit 1
+    fi
+    echo "$(date '+%F %T') qs-keepalive: shell exited with code $code, restarting it" >>"$log"
+    sleep 1
+done

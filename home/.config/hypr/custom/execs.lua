@@ -3,6 +3,11 @@
 local theme = require("custom.theme")
 
 hl.on("hyprland.start", function()
+	-- The shell, through qs-keepalive: it starts the shell again if it crashes (Hyprland drops it
+	-- when a window closes mid-capture). Stderr goes to $XDG_RUNTIME_DIR/qs-stderr.log either way;
+	-- without the script (a machine that hasn't linked it yet) the shell starts plainly.
+	hl.exec_cmd('k="$HOME/.local/bin/qs-keepalive"; if [ -x "$k" ]; then exec "$k" "$qsConfig"; else exec qs -c "$qsConfig" 2>>"$XDG_RUNTIME_DIR/qs-stderr.log"; fi')
+
 	-- Cursor everywhere (hypr/xcursor via setcursor, GNOME via gsettings, KDE via kcminputrc)
 	hl.exec_cmd(("hyprctl setcursor %s %d"):format(theme.cursor, theme.cursor_size))
 	hl.exec_cmd(("gsettings set org.gnome.desktop.interface cursor-theme '%s'"):format(theme.cursor))

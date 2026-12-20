@@ -42,6 +42,9 @@ Item { // Window
     property var targetWindowHeight: windowData?.size[1] * scale * heightRatio
     property bool hovered: false
     property bool pressed: false
+    // Set just before the window is closed from the overview: its capture stops first, because
+    // Hyprland drops the whole shell when a window closes mid-capture (see dock/DragApps.qml).
+    property bool closing: false
 
     property bool centerIcons: Config.options.overview.centerIcons
     property real iconGapRatio: 0.06
@@ -92,7 +95,7 @@ Item { // Window
     ScreencopyView {
         id: windowPreview
         anchors.fill: parent
-        captureSource: GlobalStates.overviewOpen ? root.toplevel : null
+        captureSource: GlobalStates.overviewOpen && !root.closing ? root.toplevel : null
         live: true
 
         // Color overlay for interactions
