@@ -83,10 +83,8 @@ Rectangle {
             sourceComponent: QuickSlider {
                 materialSymbol: "mic"
                 value: Audio.source?.audio?.volume ?? 0
-                // Follows the mic volume lock (Audio.sourceVolumeLocked): shown, but can't be moved
-                enabled: !Audio.sourceVolumeLocked
                 onMoved: {
-                    if (Audio.source?.audio && !Audio.sourceVolumeLocked)
+                    if (Audio.source?.audio)
                         Audio.source.audio.volume = value
                 }
             }

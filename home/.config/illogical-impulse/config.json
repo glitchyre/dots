@@ -650,7 +650,7 @@
         "quickSliders": {
             "enable": true,
             "showBrightness": true,
-            "showMic": false,
+            "showMic": true,
             "showVolume": true
         },
         "quickToggles": {

@@ -20,7 +20,15 @@ Item {
     property var artUrl: player?.trackArtUrl ?? ""
     property string artDownloadLocation: Directories.coverArt
     property bool showLyrics: Config.options.sidebar.media.showLyrics ?? true
-    property string artFileName: Qt.md5(artUrl)
+    // Browsers hand MPRIS a small YouTube thumbnail (336x188 from Zen, so the cover
+    // inside it is ~188 px). For YouTube tracks, fetch the 1280x720 thumbnail
+    // instead; the square crop below cuts off its side bars. Falls back to artUrl.
+    property string youtubeId: {
+        const url = player?.metadata?.["xesam:url"] ?? ""
+        const m = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/)|youtu\.be\/)([\w-]{11})/)
+        return m ? m[1] : ""
+    }
+    property string artFileName: Qt.md5(artUrl + youtubeId)
     property string artFilePath: `${artDownloadLocation}/${artFileName}`
     property color artDominantColor: Config.options.sidebar.media.artColors
         ? ColorUtils.mix(
@@ -54,6 +62,7 @@ Item {
         { keys: ["Alt+J", "Alt+L"], action: Translation.tr("Previous / next track") },
         { keys: ["P", "N"], action: Translation.tr("Previous / next track") },
         { keys: ["↑", "↓"], action: Translation.tr("Volume (5%)") },
+        { keys: ["Shift+↑", "Shift+↓"], action: Translation.tr("Volume (1%)") },
         { keys: ["Z", "Y"], action: Translation.tr("Lyrics / visualizer") },
         { keys: ["X", "M"], action: Translation.tr("Mute") },
         { keys: ["C", "V"], action: Translation.tr("Volume (10%)") },
@@ -62,7 +71,16 @@ Item {
         { keys: ["S"], action: Translation.tr("Switch player") },
         { keys: ["?"], action: Translation.tr("This list") },
         { keys: ["Esc"], action: Translation.tr("Close") },
-    ]
+    ].concat(mediaExtras.item?.shortcuts ?? [])
+
+    // Extra buttons kept out of the public repo: loaded only if private/MediaExtras.qml exists
+    // (they get the Loader's `control` and `baseSize`, and a say in key presses via handleKey)
+    FileView {
+        id: mediaExtrasFile
+        // shellPath, not Qt.resolvedUrl: that gives a qs:@/ URL, which isn't a file path
+        path: Quickshell.shellPath("modules/ii/sidebarLeft/private/MediaExtras.qml")
+        printErrors: false
+    }
 
     // ── Volume ──
     // Goes through the player's own audio stream (its slider in the volume mixer) when it can be
@@ -211,14 +229,15 @@ Item {
             event.accepted = true
             return
         }
+        if (mediaExtras.item?.handleKey(event)) return
         // Keys that make sense held down
         switch (event.key) {
         case Qt.Key_Left:  root.seekBy(-5);  event.accepted = true; return
         case Qt.Key_Right: root.seekBy(5);   event.accepted = true; return
         case Qt.Key_J:     root.seekBy(-10); event.accepted = true; return
         case Qt.Key_L:     root.seekBy(10);  event.accepted = true; return
-        case Qt.Key_Up:    root.changeVolume(0.05);  event.accepted = true; return
-        case Qt.Key_Down:  root.changeVolume(-0.05); event.accepted = true; return
+        case Qt.Key_Up:    root.changeVolume(mods === Qt.ShiftModifier ? 0.01 : 0.05);   event.accepted = true; return
+        case Qt.Key_Down:  root.changeVolume(mods === Qt.ShiftModifier ? -0.01 : -0.05); event.accepted = true; return
         // Z X C V B = the button row under the player, left to right
         case Qt.Key_C: volumeDownButton.pulse(); root.changeVolume(-0.1); event.accepted = true; return
         case Qt.Key_V: volumeUpButton.pulse();   root.changeVolume(0.1);  event.accepted = true; return
@@ -257,18 +276,35 @@ Item {
             root.artDominantColor = Appearance.m3colors.m3secondaryContainer
             return
         }
-        coverArtDownloader.targetFile = root.artUrl
-        coverArtDownloader.artFilePath = root.artFilePath
         root.downloaded = false
-        coverArtDownloader.running = true
+        // Short wait so the art and the URL of a new track have both arrived
+        artDownloadDelay.restart()
+    }
+
+    Timer {
+        id: artDownloadDelay
+        interval: 150
+        onTriggered: {
+            if (coverArtDownloader.running) { restart(); return }
+            coverArtDownloader.targetFile = root.artUrl
+            coverArtDownloader.youtubeId = root.youtubeId
+            coverArtDownloader.artFilePath = root.artFilePath
+            coverArtDownloader.running = true
+        }
     }
 
     Process {
         id: coverArtDownloader
-        property string targetFile: root.artUrl
-        property string artFilePath: root.artFilePath
-        command: ["bash", "-c", `[ -f ${artFilePath} ] || curl -sSL '${targetFile}' -o '${artFilePath}'`]
-        onExited: (exitCode, exitStatus) => { root.downloaded = true }
+        property string targetFile
+        property string youtubeId
+        property string artFilePath
+        // $1 = art url, $2 = where to save it, $3 = YouTube video id or empty
+        command: ["bash", "-c", `[ -f "$2" ] && exit
+            if [ -n "$3" ] && curl -fsL "https://i.ytimg.com/vi/$3/maxresdefault.jpg" -o "$2.part"; then mv "$2.part" "$2"; exit; fi
+            rm -f "$2.part"; curl -sSL "$1" -o "$2"`,
+            "bash", targetFile, artFilePath, youtubeId]
+        // Only show it if the track didn't change while downloading
+        onExited: (exitCode, exitStatus) => { root.downloaded = (artFilePath === root.artFilePath) }
     }
 
     ColorQuantizer {
@@ -508,11 +544,24 @@ Item {
                 Layout.topMargin: 20
                 spacing: 20
 
+                // Private extra button, above the play button on the left (see mediaExtrasFile)
+                Loader {
+                    id: mediaExtras
+                    property var control: root
+                    property real baseSize: Math.round(playButton.implicitHeight * 0.9)
+                    Layout.alignment: Qt.AlignLeft
+                    Layout.bottomMargin: -8 // a bit tighter than the 20 between the other rows
+                    active: mediaExtrasFile.loaded
+                    visible: active && (item?.wanted ?? false)
+                    source: "private/MediaExtras.qml"
+                }
+
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 24
 
                     RippleButton {
+                        id: playButton
                         property real baseSize: Math.max(70, parent.parent.height * 0.1)
                         Layout.fillWidth: true
                         implicitHeight: baseSize
@@ -599,10 +648,8 @@ Item {
                                     trackColor: blendedColors.colSecondaryContainer
                                     handleColor: blendedColors.colPrimary
                                     value: (root.player?.position ?? 0) / (root.player?.length ?? 1)
-                                    onMoved: {
-                                        root.player.position = value * root.player.length
-                                        lyricsComp.restartLyrics()
-                                    }
+                                    // lyrics follow the new position by themselves (LyricsService's sync timer)
+                                    onMoved: root.player.position = value * root.player.length
                                 }
                             }
 

@@ -17,6 +17,8 @@ Singleton {
     property int activeIndex: -1
     property string status: "loading"
     property var slots: ["", "", "", "", "", "", ""]
+    // false from a restart until the new fetch starts, so a slow old fetch can't drop its lyrics in
+    property bool acceptOutput: false
 
     readonly property int before: 3
     readonly property int after:  3
@@ -56,8 +58,10 @@ Singleton {
     Process {
         id: lyricsProc
         running: false
+        onStarted: root.acceptOutput = true
         stdout: SplitParser {
             onRead: data => {
+                if (!root.acceptOutput) return
                 const trimmed = data.trim()
                 if (trimmed === "not_found") { root.status = "not_found"; return }
                 if (trimmed === "no_info")   { root.status = "no_info";   return }
@@ -84,6 +88,8 @@ Singleton {
     }
 
     function restartLyrics() {
+        refetchTimer.stop()
+        root.acceptOutput = false
         lyricsProc.running = false
         root.lyricsLines = []
         root.activeIndex = -1
@@ -104,9 +110,21 @@ Singleton {
         lyricsProc.running = true
     }
 
+    // Refetch once things settle. Switching players (Zen <-> mpd) or a player showing up after the
+    // shell started sends no title change, which left the old song's lyrics or "No track info";
+    // browsers also send title, artist and length in separate updates.
+    Timer {
+        id: refetchTimer
+        interval: 300
+        onTriggered: root.restartLyrics()
+    }
+
+    onActivePlayerChanged: refetchTimer.restart()
+
     Connections {
         target: root.activePlayer
-        function onTrackTitleChanged() { root.restartLyrics() }
+        function onTrackTitleChanged() { refetchTimer.restart() }
+        function onTrackArtistChanged() { refetchTimer.restart() }
     }
 
     Component.onCompleted: root.restartLyrics()

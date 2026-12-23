@@ -174,10 +174,8 @@ Item {
                                 trackColor: root.blendedColors.colSecondaryContainer
                                 handleColor: root.blendedColors.colPrimary
                                 value: root.player?.position / root.player?.length
-                                onMoved: {
-                                    root.player.position = value * root.player.length
-                                    lyricsComp.restartLyrics()
-                                }
+                                // lyrics follow the new position by themselves (LyricsService's sync timer)
+                                onMoved: root.player.position = value * root.player.length
                             }
                         }
 
