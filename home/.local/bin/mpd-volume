@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# mpd-volume save|restore: keep mpd's volume across restarts (mpd.service.d/volume.conf runs it).
+# mpd.conf has mixer_type "null", so mpd only keeps the number and mpd-volume-bridge applies it
+# to the PipeWire stream (on the media tab's scale). After a start mpd would say 100%, and the
+# bridge would make that real on the next play; setting the last volume at startup avoids that.
+file="${XDG_STATE_HOME:-$HOME/.local/state}/mpd-volume"
+port=${MPD_PORT:-6600}
+
+ask() {   # ask <command>: mpd's answer
+    exec 3<>"/dev/tcp/127.0.0.1/$port" || return 1
+    printf '%s\nclose\n' "$1" >&3
+    cat <&3
+    exec 3>&-
+}
+
+case $1 in
+    save)
+        v=$(ask status | sed -n 's/^volume: \([0-9]\{1,3\}\)$/\1/p')
+        [ -n "$v" ] && printf '%s\n' "$v" > "$file"
+        ;;
+    restore)
+        v=$(cat "$file" 2>/dev/null)
+        # nothing saved yet: the last volume mpd itself noted
+        [ -n "$v" ] || v=$(sed -n 's/^sw_volume: \([0-9]*\)$/\1/p' ~/.config/mpd/state 2>/dev/null)
+        [ -n "$v" ] && ask "setvol $v" >/dev/null
+        ;;
+    *) echo "usage: mpd-volume save|restore" >&2; exit 2 ;;
+esac
+exit 0

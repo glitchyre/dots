@@ -24,3 +24,23 @@
 .local/bin/vrr
 .local/bin/qs-keepalive
 scripts/qs-greeter.run    qs-greeter.run
+
+# music
+.config/mpd
+.config/rmpc
+.config/mpDris2
+.config/beets
+.config/systemd/user/mpd-volume-bridge.service
+.config/systemd/user/mpd.service.d/volume.conf
+.local/bin/mpd-volume
+.local/bin/mpd-volume-bridge
+.local/bin/music-gain
+
+# apps
+.config/mpv
+.config/nvim
+.config/zed/themes
+.config/Vencord/themes
+.config/paru
+.config/topgrade.toml
+.config/spotify-launcher.conf

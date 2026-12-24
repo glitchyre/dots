@@ -30,6 +30,9 @@ else
     echo "gtk-icon-theme-name=\"$theme\"" >>"$GTK2_CONFIG"
 fi
 
+# Qt/KDE apps and the KDE file picker (FileChooser portal) read kdeglobals
+command -v kwriteconfig6 >/dev/null && kwriteconfig6 --file kdeglobals --group Icons --key Theme "$theme" --notify
+
 # xsettingsd for X11/XWayland apps
 XSETTINGSD_CONFIG="$HOME/.config/xsettingsd/xsettingsd.conf"
 mkdir -p "$(dirname "$XSETTINGSD_CONFIG")"

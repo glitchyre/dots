@@ -1,5 +1,5 @@
 # Everything the rice needs, so end-4's installer isn't required. install.sh installs these
-# with paru or yay (four of them come from the AUR). On Artix, turn on Arch's [extra] repo
+# with paru or yay (six of them come from the AUR). On Artix, turn on Arch's [extra] repo
 # first (artix-archlinux-support): swappy, matugen, songrec, ydotool, translate-shell and
 # the Material Symbols font come from there.
 
@@ -26,8 +26,12 @@ pipewire-pulse wireplumber rtkit pavucontrol-qt playerctl libdbusmenu-gtk3
 geoclue brightnessctl ddcutil upower power-profiles-daemon gnome-keyring networkmanager
 bluez bluez-utils bluedevil plasma-nm systemsettings dolphin polkit-kde-agent
 
-# Files
-thunar thunar-archive-plugin gvfs
+# Files, and Thunar's thumbnails (pictures, videos, PDFs, WebP)
+thunar thunar-archive-plugin gvfs tumbler ffmpegthumbnailer poppler-glib webp-pixbuf-loader
+
+# Music: mpd + rmpc, mpDris2 puts mpd on the shell's media tab, rsgain evens out song
+# volumes (music-gain)
+mpd rmpc mpdris2-git rsgain python-mutagen
 
 # Tools the shell's scripts call, and what its Python helpers build against
 bc curl wget ripgrep jq xdg-user-dirs rsync go-yq glib2 uv cmake clang

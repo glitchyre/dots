@@ -7,12 +7,13 @@
 #   ./install.sh --dry-run       show what would happen, change nothing
 #   ./install.sh links themes    run only some steps
 #   ./install.sh greeter         the login screen (replaces your display manager; opt-in, systemd only)
+#   ./install.sh apps            the apps whose settings are here (mpv, Neovim, Zed, Spotify, Discord, ...)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 BACKUP="$HOME/.local/share/dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
 DEFAULT_STEPS=(packages python fonts links services themes)
-ALL_STEPS=(packages python fonts links services themes greeter)
+ALL_STEPS=(packages apps python fonts links services themes greeter)
 VENV="$HOME/.local/state/quickshell/.venv"   # ILLOGICAL_IMPULSE_VIRTUAL_ENV in hypr/hyprland/env.lua
 
 DRY=0
@@ -20,7 +21,7 @@ STEPS=()
 for a in "$@"; do
     case "$a" in
         --dry-run) DRY=1 ;;
-        -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
         *) STEPS+=("$a") ;;
     esac
 done
@@ -52,6 +53,15 @@ do_packages() {
     # shellcheck disable=SC2086
     run "$helper" -S --needed $pkgs \
         || say "some packages didn't install (see above); the other steps still run. Re-run: ./install.sh packages"
+}
+do_apps() {
+    step "Apps"
+    local helper; helper="$(aur)"
+    [ -n "$helper" ] || { say "needs paru or yay for the AUR packages; skipped"; return 0; }
+    # shellcheck disable=SC2046
+    run "$helper" -S --needed $(entries "$REPO/apps.txt") \
+        || say "some apps didn't install (see above). Re-run: ./install.sh apps"
+    say "Vencord isn't a package: install it from vencord.dev, then restart Discord."
 }
 
 do_python() {
@@ -116,6 +126,11 @@ do_services() {
         for u in bluetooth power-profiles-daemon; do
             run sudo systemctl enable --now "$u.service" || say "could not enable $u (is its package installed?)"
         done
+        # Music: mpd starts the volume bridge itself (mpd.service.d/volume.conf); mpDris2 puts
+        # it on the shell's media tab
+        for u in mpd mpDris2; do
+            run systemctl --user enable --now "$u.service" || say "could not enable $u (is its package installed?)"
+        done
         ;;
     runit)
         # A service is on when its folder in /etc/runit/sv is linked into the runsvdir
@@ -126,7 +141,8 @@ do_services() {
             else say "no runit service for $s (install its -runit package)"; fi
         done
         # No display manager without systemd yet: log in on tty1 and Hyprland starts. Sound
-        # (artix-pipewire-launcher) comes up with Hyprland, see hypr/custom/execs.lua.
+        # (artix-pipewire-launcher, fish/auto-Hypr.fish) and music (mpd, hypr/custom/execs.lua)
+        # come up with Hyprland.
         link_one home/.config/fish/auto-Hypr.fish .config/fish/conf.d/auto-Hypr.fish
         ;;
     *)

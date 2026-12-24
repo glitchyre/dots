@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""
+music-gain [DIR or FILE...]: write ReplayGain loudness tags (rsgain) so mpd can even out song volumes.
+
+Only the tags change, never the audio. mpd.conf turns them into a fixed volume per song or per
+album (replaygain "auto"); nothing is compressed. Default DIR is ~/Music. Run it again after
+adding music: albums whose songs are all tagged already are skipped.
+
+Albums = songs in the same folder with the same album tag. Songs with no album tag, or the only
+one of their album in that folder (singles, downloads), are measured on their own.
+
+Opus is special: mpd reads only its R128_* tags, and adds 5 dB to them (R128 is relative to
+-23 LUFS, ReplayGain to -18), so Opus files get rsgain's "-o s" mode. R128 tags have no peak
+value for mpd's clipping limit, so the protection goes into the Opus gain itself: with the
++4 dB preamp in mpd.conf, a song plays at its R128 gain + 9 dB, so peaks are held to -9.
+"""
+import collections
+import concurrent.futures
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import mutagen
+
+EXTS = {".flac", ".mp3", ".ogg", ".opus", ".m4a"}   # wav/aiff/mp4: mpd doesn't read their tags
+COMMON = ["custom", "--tagmode=i", "--preserve-mtimes", "--quiet"]
+OPUS = ["--opus-mode=s", "--clip-mode=a", "--max-peak=-9", "--true-peak"]
+OTHER = ["--clip-mode=p"]   # mpd's replaygain_limit uses their peak tags for the rest
+
+
+def tag_info(path):
+    """(album, already tagged) or None if it can't be read (broken files are left alone)."""
+    try:
+        m = mutagen.File(path)
+    except Exception:
+        return None
+    if m is None:
+        return None
+    keys = {k.lower() for k in (m.tags.keys() if m.tags else [])}
+    tagged = any(k.endswith(("replaygain_track_gain", "r128_track_gain")) for k in keys)
+    album = ""
+    try:
+        e = mutagen.File(path, easy=True)
+        album = ((e.get("album") or [""])[0] if e else "").strip().lower()
+    except Exception:
+        pass
+    return album, tagged
+
+
+def audio_files(targets):
+    for t in targets:
+        if t.is_file():
+            yield t
+        else:
+            for root, _, names in os.walk(t):
+                for name in sorted(names):
+                    yield Path(root) / name
+
+
+def scan(job):
+    files, album, opus = job
+    cmd = ["rsgain", *COMMON, *(OPUS if opus else OTHER), *(["--album"] if album else []), *map(str, files)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return job, r.returncode, (r.stderr or r.stdout).strip()
+
+
+def main():
+    dirs = [Path(d) for d in sys.argv[1:]] or [Path.home() / "Music"]
+    groups = collections.defaultdict(list)   # (folder, album, opus) -> [(file, tagged)]
+    unreadable = []
+    for p in audio_files(dirs):
+        if p.suffix.lower() not in EXTS:
+            continue
+        info = tag_info(p)
+        if info is None:
+            unreadable.append(p)
+            continue
+        album, tagged = info
+        groups[(str(p.parent), album, p.suffix.lower() == ".opus")].append((p, tagged))
+
+    jobs = []
+    singles = collections.defaultdict(list)  # untagged singles, one rsgain run per folder
+    for (root, album, opus), items in groups.items():
+        if all(t for _, t in items):
+            continue
+        if album and len(items) > 1:
+            jobs.append(([p for p, _ in items], True, opus))
+        else:
+            singles[(root, opus)] += [p for p, t in items if not t]
+    jobs += [(files, False, opus) for (_, opus), files in singles.items()]
+
+    total = sum(len(f) for f, _, _ in jobs)
+    print(f"{total} songs to measure in {len(jobs)} groups"
+          + (f", {len(unreadable)} unreadable files skipped" if unreadable else ""))
+    failed = 0
+    done = 0
+    workers = max(1, (os.cpu_count() or 2) // 2)
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        for (files, album, _), code, out in pool.map(scan, jobs):
+            done += len(files)
+            if code != 0:
+                failed += 1
+                print(f"  failed: {files[0].parent} ({out[-300:]})", file=sys.stderr)
+            print(f"\r{done}/{total}", end="", flush=True)
+    print()
+    for p in unreadable:
+        print(f"  unreadable, skipped: {p}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

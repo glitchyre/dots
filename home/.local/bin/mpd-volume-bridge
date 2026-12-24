@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""
+mpd-volume-bridge: put mpd's volume (rmpc's number) on the same scale as the shell's media tab.
+
+mpd's PipeWire output applies its volume on PipeWire's cubic scale (the volume mixer's numbers,
+where 50% is already -18 dB). The media tab shows players on YouTube's scale instead: the % is
+the share of the signal kept, so 50% = -6 dB. With mixer_type "null" in mpd.conf, mpd only keeps
+the number (rmpc still sets and shows it), and this program makes it the stream's real volume on
+YouTube's scale. When something else changes the stream (the media tab, a volume mixer), it hands
+the new number back to mpd, so rmpc and the shell always show the same %.
+
+It also mutes the stream while you seek. mpd plays a slice of audio after every seek and cuts it
+off hard, so holding rmpc's seek key (35 seeks a second) buzzed. Now it is silent until a moment
+after the last seek, like dragging YouTube's progress bar. Works for any client (rmpc, the shell).
+
+Runs as mpd-volume-bridge.service, started and stopped with mpd (mpd.service.d/volume.conf).
+It sleeps until mpd or PipeWire reports a change: no polling.
+"""
+import codecs
+import json
+import os
+import select
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+HOST = "127.0.0.1"
+PORT = int(os.environ.get("MPD_PORT", "6600"))
+# application.name of mpd's PipeWire stream
+STREAM_APP = os.environ.get("MPD_STREAM_APP", "Music Player Daemon")
+SETTLE = 2.0      # s after mpd's stream appears, when WirePlumber may still restore an old volume
+SAME = 0.0005     # stream volumes closer than this count as equal
+SEEK_MUTE = 0.35  # s of silence after the last seek: longer than the keyboard's repeat delay (285 ms)
+SEEK_JUMP = 0.75  # s: playback this far from where it should be means someone seeked
+
+
+def log(*a):
+    print("mpd-volume-bridge:", *a, file=sys.stderr, flush=True)
+
+
+def mpd_command(cmd):
+    """Run one command on a fresh connection; its answer as a dict."""
+    with socket.create_connection((HOST, PORT), timeout=3) as s:
+        f = s.makefile("rwb")
+        f.readline()  # OK MPD <version>
+        f.write(cmd.encode() + b"\n")
+        f.flush()
+        out = {}
+        for raw in f:
+            line = raw.decode("utf-8", "replace").rstrip("\n")
+            if line == "OK":
+                return out
+            if line.startswith("ACK"):
+                raise RuntimeError(f"mpd: {line}")
+            k, _, v = line.partition(": ")
+            out[k] = v
+        raise ConnectionError("mpd closed the connection")
+
+
+def mpd_volume():
+    v = mpd_command("getvol").get("volume")
+    return int(v) if v is not None and v.lstrip("-").isdigit() and int(v) >= 0 else None
+
+
+class MpdIdle:
+    """A connection parked in `idle mixer player`: readable when the volume or playback changes."""
+
+    def __init__(self):
+        self.sock = socket.create_connection((HOST, PORT), timeout=5)
+        self.buf = b""
+        while b"\n" not in self.buf:  # the greeting
+            self._recv()
+        self.buf = self.buf.split(b"\n", 1)[1]
+        self.sock.settimeout(None)
+        self.sock.sendall(b"idle mixer player\n")
+
+    def _recv(self):
+        data = self.sock.recv(4096)
+        if not data:
+            raise ConnectionError("mpd closed the connection")
+        self.buf += data
+
+    def fileno(self):
+        return self.sock.fileno()
+
+    def changed(self):
+        """The subsystems that changed: "mixer", "player"."""
+        self._recv()
+        changed = set()
+        while b"\n" in self.buf:
+            line, self.buf = self.buf.split(b"\n", 1)
+            if line.startswith(b"changed: "):
+                changed.add(line[9:].decode())
+            elif line == b"OK":
+                self.sock.sendall(b"idle mixer player\n")
+            elif line.startswith(b"ACK"):
+                raise RuntimeError(f"mpd: {line.decode('utf-8', 'replace')}")
+        return changed
+
+
+class PwMonitor:
+    """pw-dump --monitor: a full dump first, then each changed object (info null = removed)."""
+
+    def __init__(self):
+        self.proc = subprocess.Popen(["pw-dump", "--monitor", "--no-colors"],
+                                     stdout=subprocess.PIPE, bufsize=0)
+        self.text = codecs.getincrementaldecoder("utf-8")("replace")
+        self.buf = ""
+        self.dec = json.JSONDecoder()
+
+    def fileno(self):
+        return self.proc.stdout.fileno()
+
+    def updates(self):
+        data = os.read(self.fileno(), 1 << 16)
+        if not data:
+            raise ConnectionError("pw-dump exited")
+        self.buf += self.text.decode(data)
+        objs = []
+        while True:
+            s = self.buf.lstrip()
+            if not s:
+                self.buf = ""
+                break
+            try:
+                obj, end = self.dec.raw_decode(s)
+            except json.JSONDecodeError:  # not all here yet
+                self.buf = s
+                break
+            objs.extend(obj if isinstance(obj, list) else [obj])
+            self.buf = s[end:]
+        return objs
+
+
+def playback():
+    """(state, songid, elapsed s, when): where mpd's playback is right now."""
+    st = mpd_command("status")
+    try:
+        elapsed = float(st.get("elapsed", ""))
+    except ValueError:
+        elapsed = None
+    return st.get("state"), st.get("songid"), elapsed, time.monotonic()
+
+
+def stream_volume(info):
+    """Mean channel volume (linear, what PipeWire really applies), or None if not in this update."""
+    for p in (info.get("params") or {}).get("Props") or []:
+        cv = p.get("channelVolumes")
+        if cv:
+            return sum(cv) / len(cv)
+    return None
+
+
+def stream_mute(info):
+    for p in (info.get("params") or {}).get("Props") or []:
+        if "mute" in p:
+            return bool(p["mute"])
+    return None
+
+
+class Bridge:
+    def __init__(self):
+        self.node = None          # mpd's stream node id
+        self.node_since = 0.0
+        self.node_vol = None      # its last known linear volume
+        self.user_muted = False   # muted by someone else (a seek leaves that alone)
+        self.mpd_vol = mpd_volume()
+        self.sent_stream = None   # volume we just set on the stream (its echo is ignored)
+        self.sent_mpd = None      # volume we just set on mpd (likewise)
+        self.play = playback()    # last known playback, to tell seeks apart
+        self.muted = False        # we muted the stream for a seek
+        self.unmute_at = None     # when to unmute it again (monotonic s)
+
+    def set_mute(self, on):
+        if self.node is not None:
+            subprocess.run(["wpctl", "set-mute", str(self.node), "1" if on else "0"],
+                           timeout=5, check=False)
+        self.muted = on
+
+    def on_player(self):
+        prev, self.play = self.play, playback()
+        state, song, elapsed, now = self.play
+        if (state != "play" or prev[0] != "play" or song != prev[1]
+                or elapsed is None or prev[2] is None):
+            return  # started, paused, stopped or a new song: not a seek
+        if abs(elapsed - (prev[2] + now - prev[3])) < SEEK_JUMP:
+            return
+        self.unmute_at = now + SEEK_MUTE
+        if not self.muted and not self.user_muted:
+            self.set_mute(True)
+
+    def timeout(self):
+        """Seconds until the next thing to do, for select (None: nothing)."""
+        if self.unmute_at is None:
+            return None
+        return max(0.0, self.unmute_at - time.monotonic())
+
+    def tick(self):
+        if self.unmute_at is not None and time.monotonic() >= self.unmute_at:
+            self.unmute_at = None
+            if self.muted:
+                self.set_mute(False)
+
+    def set_stream(self, percent):
+        target = percent / 100
+        if self.node is None or (self.node_vol is not None and abs(self.node_vol - target) < SAME):
+            return
+        self.sent_stream = target
+        # wpctl takes the cubic scale: its cube is the linear volume PipeWire applies
+        subprocess.run(["wpctl", "set-volume", str(self.node), f"{target ** (1 / 3):.6f}"],
+                       timeout=5, check=False)
+
+    def on_mpd(self):
+        v = mpd_volume()
+        if v is None:
+            return
+        echo = (v == self.sent_mpd)
+        self.sent_mpd = None
+        self.mpd_vol = v
+        if not echo:
+            self.set_stream(v)
+
+    def on_pw(self, objs):
+        for o in objs:
+            info = o.get("info")
+            if info is None:
+                if o.get("id") == self.node:
+                    self.node = self.node_vol = None
+                    self.muted = False  # a new stream starts unmuted
+                continue
+            if o.get("type") != "PipeWire:Interface:Node":
+                continue
+            props = info.get("props") or {}
+            if o.get("id") != self.node and not (
+                    props.get("application.name") == STREAM_APP
+                    and props.get("media.class", "").startswith("Stream/Output/Audio")):
+                continue
+            if o.get("id") != self.node:
+                self.node, self.node_since, self.node_vol = o["id"], time.monotonic(), None
+                self.muted = False
+            mute = stream_mute(info)
+            if mute is not None and not self.muted:
+                self.user_muted = mute
+            vol = stream_volume(info)
+            if vol is None:
+                continue
+            prev, self.node_vol = self.node_vol, vol
+            if self.sent_stream is not None and abs(vol - self.sent_stream) < SAME:
+                self.sent_stream = None
+                continue
+            if prev is None or time.monotonic() - self.node_since < SETTLE:
+                # a fresh stream: mpd's number wins over whatever WirePlumber remembered
+                if self.mpd_vol is not None:
+                    self.set_stream(self.mpd_vol)
+                continue
+            if abs(vol - prev) < SAME:
+                continue  # something else about the stream changed
+            v = round(vol * 100)
+            if v != self.mpd_vol:
+                self.sent_mpd = self.mpd_vol = v
+                mpd_command(f"setvol {v}")
+
+
+def main():
+    # systemd stops it with SIGTERM: exit through `finally`, so a seek's mute never sticks
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    bridge = Bridge()
+    idle = MpdIdle()
+    pw = PwMonitor()
+    try:
+        while True:
+            ready, _, _ = select.select([idle, pw], [], [], bridge.timeout())
+            if pw in ready:
+                bridge.on_pw(pw.updates())
+            if idle in ready:
+                changed = idle.changed()
+                if "player" in changed:
+                    bridge.on_player()
+                if "mixer" in changed:
+                    bridge.on_mpd()
+            bridge.tick()
+    finally:
+        if bridge.muted:
+            bridge.set_mute(False)
+        pw.proc.terminate()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
+    except Exception as e:  # systemd restarts it (mpd restarting, PipeWire restarting, ...)
+        log(f"{type(e).__name__}: {e}")
+        sys.exit(1)

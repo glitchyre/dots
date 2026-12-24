@@ -1,3 +1,9 @@
 # Files apps like to rewrite: install.sh copies these only if they don't exist yet
 .config/gtk-3.0/thunar.css
 .config/gtk-4.0/thunar.css
+# Zed saves its settings and keymap from its UI, Vencord saves its settings, and spicetify
+# fills in where Spotify lives on this machine
+.config/zed/settings.json
+.config/zed/keymap.json
+.config/Vencord/settings/settings.json
+.config/spicetify/config-xpui.ini

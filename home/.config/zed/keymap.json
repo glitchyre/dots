@@ -1,0 +1,60 @@
+// Zed keymap
+//
+// For information on binding keys, see the Zed
+// documentation: https://zed.dev/docs/key-bindings
+//
+// To see the default key bindings run `zed: open default keymap`
+// from the command palette.
+[
+  {
+    "context": "Workspace",
+    "bindings": {
+    "ctrl-t": "terminal_panel::ToggleFocus"
+      // "shift shift": "file_finder::Toggle"
+    },
+  },
+  {
+    "context": "Editor && vim_mode == normal",
+    "bindings": {
+      "ctrl-t": "terminal_panel::ToggleFocus"
+    },
+  },
+  {
+    "context": "Editor && vim_mode == insert",
+    "bindings": {
+      // "j k": "vim::NormalBefore"
+    },
+  },
+  {
+    "context": "Workspace",
+    "bindings": {
+      "ctrl-'": "terminal_panel::Toggle"
+    }
+  },
+  {
+    "context": "Workspace",
+    "unbind": {
+      "ctrl-`": "terminal_panel::Toggle"
+    }
+  }
+  ,
+  // alt-j/k/l/; (home row): move between panes and the terminal from anywhere (Hyprland uses Super+these)
+  {
+    "context": "Workspace",
+    "bindings": {
+      "alt-j": "workspace::ActivatePaneLeft",
+      "alt-k": "workspace::ActivatePaneDown",
+      "alt-l": "workspace::ActivatePaneUp",
+      "alt-;": "workspace::ActivatePaneRight"
+    }
+  },
+  {
+    "context": "Terminal",
+    "bindings": {
+      "alt-j": "workspace::ActivatePaneLeft",
+      "alt-k": "workspace::ActivatePaneDown",
+      "alt-l": "workspace::ActivatePaneUp",
+      "alt-;": "workspace::ActivatePaneRight"
+    }
+  }
+]

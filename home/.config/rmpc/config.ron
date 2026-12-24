@@ -1,0 +1,252 @@
+#![enable(implicit_some)]
+#![enable(unwrap_newtypes)]
+#![enable(unwrap_variant_newtypes)]
+
+(
+  address: "127.0.0.1:6600",
+  password: None,
+
+  theme: Some("dark_purple"),              
+  cache_dir: Some("~/.cache/rmpc"),
+  lyrics_dir: Some("~/Music/Lyrics"),
+
+  volume_step: 5,
+  max_fps: 300,
+  scrolloff: 2,
+  wrap_navigation: true,
+  enable_mouse: true,
+  enable_config_hot_reload: true,
+  status_update_interval_ms: Some(500),
+  rewind_to_start_sec: None,
+  keep_state_on_song_change: true,
+  reflect_changes_to_playlist: false,
+  select_current_song_on_change: true,
+  ignore_leading_the: false,
+
+  browser_song_sort: [Disc, Track, Artist, Title],
+  directories_sort: SortFormat(group_by_type: true, reverse: false),
+
+  album_art: (
+    method: Auto,
+    max_size_px: (width: 800, height: 800),
+    disabled_protocols: ["http://", "https://"],
+    vertical_align: Center,
+    horizontal_align: Center,
+  ),
+
+  keybinds: (
+    global: {
+      ":":       CommandMode,
+      ",":       VolumeDown,
+      ".":       VolumeUp,
+      "[":       Stop,
+      "<Tab>":   NextTab,
+      "<S-Tab>": PreviousTab,
+      "1":       SwitchToTab("Home"),
+      "2":       SwitchToTab("Directories"),
+      "3":       SwitchToTab("Playlists"),
+      "4":	 SwitchToTab("Artists"),
+      "5":       SwitchToTab("Albums"),
+      "6":       SwitchToTab("Album Artists"),
+      "7":       SwitchToTab("Genre"),
+      "8":       SwitchToTab("Queue"),
+      "9":	 SwitchToTab("Show"),
+      "0":       SwitchToTab("Search"),
+      "q":       Quit,
+      ">":       NextTrack,
+      "p":       TogglePause,
+      "<":       PreviousTrack,
+      "f":       SeekForward,
+      "d":       SeekBack,
+      "z":       ToggleRepeat,
+      "x":       ToggleRandom,
+      "c":       ToggleConsume,
+      "v":       ToggleSingle,
+      "~":       ShowHelp,
+      "u":       Update,
+      "U":       Rescan,
+      "I":       ShowCurrentSongInfo,
+      "O":       ShowOutputs,
+      "P":       ShowDecoders,
+      "R":       AddRandom,
+    },
+
+    navigation: {
+      "j":       Left,
+      ";":       Right,
+      "k":       Down,
+      "l":       Up,
+
+      "<Up>":    Up,
+      "<Down>":  Down,
+      "<Left>":  Left,
+      "<Right>": Right,
+
+      "<C-h>":   PaneLeft,
+      "<C-l>":   PaneRight,
+      "<C-j>":   PaneDown,
+      "<C-k>":   PaneUp,
+
+      "<C-u>":   UpHalf,
+      "<C-d>":   DownHalf,
+
+      "h":       Top,
+      "H":       Bottom,
+
+      "<Space>":   Select,
+      "<C-Space>": InvertSelection,
+
+      "<CR>":    Confirm,
+      "i":       FocusInput,
+      "/":       EnterSearch,
+      "n":       NextResult,
+      "N":       PreviousResult,
+      "a":       Add,
+      "A":       AddAll,
+      "g":       Rename,
+      "G":       ShowInfo,
+      "<C-z>":   ContextMenu(),
+      "<C-s>":   Save(kind: Modal(all: false, duplicates_strategy: Ask)),
+    },
+
+    queue: {
+      "<CR>":    Play,
+      "a":       AddToPlaylist,
+      "s":       Delete,
+      "S":       DeleteAll,
+      "C":       JumpToCurrent,
+      "X":       Shuffle,
+    },
+  ),
+
+  search: (
+    case_sensitive: false,
+    ignore_diacritics: false,
+    search_button: false,
+    mode: Contains,
+    tags: [
+      (value: "any",         label: "Any Tag"),
+      (value: "artist",      label: "Artist"),
+      (value: "album",       label: "Album"),
+      (value: "albumartist", label: "Album Artist"),
+      (value: "title",       label: "Title"),
+      (value: "filename",    label: "Filename"),
+      (value: "genre",       label: "Genre"),
+    ],
+  ),
+
+  artists: (
+    album_display_mode: SplitByDate,
+    album_sort_by: Date,
+    album_date_tags: [Date],
+  ),
+        layout: Split(
+        direction: Vertical, panes: [
+            (size: "3", pane: Pane(Tabs)),
+            (size: "4", borders: "ALL", pane: Component("custom-header")),
+            (size: "100%", borders: "NONE", pane: Pane(TabContent)),
+            (size: "3", borders: "TOP | BOTTOM", pane: Pane(ProgressBar)),
+	],
+ ),
+cava: (
+
+    framerate: 144, // default 60
+
+    autosens: true, // default true
+
+    sensitivity: 100, // default 100
+
+    lower_cutoff_freq: 50, // not passed to cava if not provided
+
+    higher_cutoff_freq: 10000, // not passed to cava if not provided
+
+    input: (
+
+        method: Fifo,
+
+        source: "/tmp/mpd.fifo",
+
+        sample_rate: 44100,
+
+        channels: 2,
+
+        sample_bits: 16,
+
+    ),
+
+    smoothing: (
+
+        noise_reduction: 18, // default 77
+
+        monstercat: false, // default false
+
+        waves: false, // default false
+
+    ),
+
+    // this is a list of floating point numbers thats directly passed to cava
+
+    // they are passed in order that they are defined
+
+    eq: []
+
+),
+tabs: [
+        (name: "Home", pane: Split(direction: Horizontal, panes: [
+                    (size: "70%", borders: "NONE", pane: Split(direction: Vertical,panes: [
+                                (size: "3", borders: "ALL", pane: Component("custom_song_table_header")),
+				(size: "1r", borders: "ALL", pane: Pane(Queue)),
+				(size: "1r", borders: "ALL", pane: Pane(Cava)),
+			])
+                    ),
+                    (size: "30%", borders: "NONE", pane: Split(direction: Vertical, panes: [
+                                (size: "0.45r", borders: "ALL", pane: Pane(AlbumArt)),
+                                (size: "100%", borders: "NONE", pane: Pane(Lyrics)),
+                            ])
+                    ),
+                ])
+        ),
+        (name: "Directories", pane: Split(direction: Horizontal,panes: [
+                    (size: "100%", borders: "ALL", pane: Pane(Directories)),
+                ])
+        ),
+        (name: "Playlists", pane: Split(direction: Horizontal, panes: [
+                    (size: "100%", borders: "ALL", pane: Pane(Playlists)),
+                ])
+        ),
+        (name: "Artists", pane: Split(direction: Horizontal, panes: [
+                    (size: "100%", borders: "ALL", pane: Pane(Artists)),
+                ])
+        ),
+        (name: "Albums", pane: Split(direction: Horizontal, panes: [
+                    (size: "100%", borders: "ALL", pane: Pane(Albums)),
+                ])
+        ),
+        (name: "Album Artists", pane: Split(direction: Horizontal, panes: [
+                    (size: "100%", borders: "ALL", pane: Pane(AlbumArtists)),
+                ])
+        ),
+        (name: "Genre", pane: Split(direction: Horizontal, panes: [
+                    (size: "100%", borders: "ALL", pane: Pane(Browser(root_tag: "genre", separator: ";"))),
+                ])
+        ),
+        (name: "Queue", pane: Split(direction: Horizontal, panes: [
+                    (size: "100%", borders: "ALL", pane: Pane(Queue))
+                ])
+        ),
+        (name: "Show",pane: Split(direction: Vertical, panes: [
+                    (size: "50%", pane: Split(direction: Horizontal, panes: [
+                                (size: "22%", borders: "ALL", pane: Pane(Queue)),
+                                (size: "56%", borders: "ALL", pane: Pane(Lyrics)),
+                                (size: "22%", borders: "ALL", pane: Pane(AlbumArt)),
+                            ])
+                    ),
+                    (size: "50%", borders: "ALL", pane: Pane(Cava)),
+                ])
+        ),
+        (name: "Search", pane: Split(direction: Horizontal, panes: [
+                    (size: "100%", borders: "ALL", pane: Pane(Search)),
+                ])
+        ),
+    ],
+)

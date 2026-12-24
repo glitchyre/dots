@@ -13,7 +13,9 @@ Quickshell login screen, and the terminal and theming configs that go with it.
 | `home/.config/illogical-impulse` | the shell's settings |
 | `home/.config/qs-greeter` | the login screen: a greetd greeter styled like end-4's lock screen |
 | `home/.config/{kitty,fish,starship.toml,fuzzel,fastfetch,cava,btop,matugen,...}` | terminal, launcher and theming |
-| `home/.local/bin` | small helpers the configs use (`vrr`, the greeter sync, ...) |
+| `home/.local/bin` | small helpers the configs use (`vrr`, the greeter sync, the music scripts, ...) |
+| `home/.config/{mpd,rmpc,mpDris2,beets}` | music: mpd + rmpc, with every song at the same loudness (see below) |
+| `home/.config/{mpv,nvim,zed,Vencord,spicetify,paru,...}` | my settings for other apps: mpv, Neovim (LazyVim), Zed, Discord (Vencord themes), Spotify (spicetify), paru, topgrade |
 
 Some of my changes to the shell:
 
@@ -24,6 +26,19 @@ Some of my changes to the shell:
   acting as the polkit agent.
 - `vrr`: per-game variable refresh rate for Hyprland's Lua config
   (`vrr --help`; in Steam: `/home/<you>/.local/bin/vrr run %command%`).
+
+## Music
+
+mpd plays `~/Music`, rmpc is the player in the terminal, and mpDris2 puts it on the shell's
+media tab. Set the volume once and every song plays as loud as the last:
+
+- **Even song volumes (ReplayGain):** `music-gain` measures your songs with rsgain and writes
+  loudness tags; mpd plays each song or album at its tagged volume. Only tags change, never
+  the audio, and nothing is compressed. Run `music-gain` after adding music (only new albums
+  get measured).
+- **One volume scale:** mpd's volume is put on the same scale as the shell's media tab and
+  YouTube (50% = -6 dB) by `mpd-volume-bridge`, which also keeps rmpc and the
+  media tab showing the same number and mutes while you hold the seek key (mpd buzzes there).
 
 ## Install
 
@@ -42,7 +57,9 @@ need end-4's dots installed: this brings everything the rice needs.
    It installs the packages in `packages.txt`, the shell's Python helpers (into
    `~/.local/state/quickshell/.venv`) and the Google Sans Flex font, symlinks the configs
    into `~` (anything it replaces goes to `~/.local/share/dotfiles-backup/`), turns on
-   Bluetooth and power profiles, and sets the GTK, icon and cursor themes.
+   Bluetooth, power profiles and music (mpd), and sets the GTK, icon and cursor themes.
+   It doesn't install the other apps; `./install.sh apps` does (see `apps.txt`). Discord's
+   Vencord and Spotify's spicetify then come from their own installers.
 3. Optional, the login screen: `./install.sh greeter`. It installs greetd and **replaces
    your current display manager** (sddm, ly, ...). systemd only for now.
 
@@ -60,13 +77,13 @@ Things to change for your machine:
 
 - The Osage cursor and icon pack is paid, so it isn't here. Without it you get
   Flat-Remix icons and the Bibata cursor (`custom/theme.lua` picks).
-- My personal setup: music, Discord/Spotify mods, editors, audio EQ, tablet and system
-  tweaks live in a private repo.
+- What only fits my PC: headphone EQ, mic and tablet settings, system tweaks. Those stay
+  in a private repo.
 
 ## License
 
 GPL-3.0, like the projects it's built on:
 [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) and
 [pctrade/end4-pC](https://github.com/pctrade/end4-pC), which most of the shell comes from.
-The login screen reuses end-4's Material shape code. Third-party parts keep their own
-license files.
+The login screen reuses end-4's Material shape code. The Discord and Zed themes and the
+Neovim starter come from other projects: see [THIRD-PARTY.md](THIRD-PARTY.md).

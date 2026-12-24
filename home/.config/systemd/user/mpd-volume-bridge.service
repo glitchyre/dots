@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep mpd's volume on the media tab's (YouTube's) scale
+# Started by mpd itself (mpd.service.d/volume.conf), stopped and restarted with it
+After=mpd.service pipewire.service wireplumber.service
+PartOf=mpd.service
+
+[Service]
+ExecStart=%h/.local/bin/mpd-volume-bridge
+Restart=on-failure
+RestartSec=3

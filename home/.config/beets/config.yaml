@@ -1,0 +1,4 @@
+directory: ~/Music
+library: ~/.config/beets/library.db
+
+plugins: fetchart embedart

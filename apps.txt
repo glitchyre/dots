@@ -1,0 +1,7 @@
+# The apps whose settings this repo has. Not part of the rice, so they're only installed
+# when asked: ./install.sh apps
+mpv neovim zed beets topgrade-bin
+spotify-launcher spicetify-cli
+discord
+# Vencord (Discord's themes and plugins) isn't a package: install it with its own installer
+# from vencord.dev once Discord is installed. Then `spicetify backup apply` for Spotify's.
